@@ -1,0 +1,371 @@
+:root {
+  --rojo: #b80e28;
+  --rojo-oscuro: #7d0a18;
+  --oro: #f5d000;
+  --azul: #1e5aa8;
+  --tinta: #1c140f;
+  --papel: #f6f0e4;
+  --chat: #c5b358;
+  --burbuja: #fff9c4;
+  --linea: rgba(28, 20, 15, 0.12);
+  --ancho: 440px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--tinta);
+  background: #3a1412;
+}
+
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible {
+  outline: 3px solid var(--oro);
+  outline-offset: 2px;
+}
+
+#app {
+  width: min(100%, var(--ancho));
+  height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--papel);
+}
+
+#app.en-pin {
+  background: #f6f0e4;
+}
+
+#app.en-chat { background: var(--chat); }
+
+.shell, .chat, .pin {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.top, .cabecera-chat {
+  background: var(--rojo);
+  color: #fff;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 0;
+}
+
+.marca, .cabecera-chat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cabecera-chat { padding-bottom: 12px; }
+
+.logo, .pin-marca img, .marca img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  background: var(--oro);
+  border-radius: 50%;
+  border: 2px solid #fff;
+}
+
+.titulos { min-width: 0; }
+.titulos h1, .pin-marca h1, .resumen-personal h2, .alta h2, .alta-empleado h3 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.titulos p, .pin-marca p { margin: 2px 0 0; font-size: 13px; opacity: 0.92; }
+
+.pestanas {
+  display: flex;
+  gap: 6px;
+  margin: 10px -14px 0;
+  padding: 0 10px;
+}
+
+.tab, .salir {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  min-height: 42px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 3px solid transparent;
+}
+
+.tab.activo {
+  color: #fff;
+  border-bottom-color: var(--oro);
+}
+
+.salir { margin-left: auto; letter-spacing: 0; text-transform: none; }
+
+.lista, .admin, .hilo, .pin {
+  overflow: auto;
+}
+
+.lista { background: #fff; }
+
+.fila {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid #ece4d4;
+  background: #fff;
+  padding: 12px 14px;
+  min-height: 72px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--oro);
+  border: 2px solid var(--rojo);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.fila-cuerpo { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.fila-top, .fila-bajo { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.fila-top strong { font-size: 15px; }
+.fila-top time, .fila-bajo span { color: #66706a; font-size: 13px; font-weight: 400; }
+.fila-bajo span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  flex: 0 0 auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--azul);
+  color: #fff !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.hilo {
+  flex: 1;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.burbuja {
+  max-width: 85%;
+  align-self: flex-start;
+  background: var(--burbuja);
+  color: #1b5e20;
+  border-radius: 16px 16px 16px 4px;
+  padding: 8px 12px;
+}
+
+.burbuja.propia {
+  align-self: flex-end;
+  background: var(--rojo);
+  color: #fff;
+  border-radius: 16px 16px 4px 16px;
+}
+
+.quien { display: block; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+.texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
+.burbuja time, .caduca { display: block; margin-top: 4px; font-size: 11px; opacity: 0.75; text-align: right; }
+.burbuja img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; margin-bottom: 4px; }
+
+.borrar, .mas, .secundario, .peligro, .primario, .enviar, .tecla {
+  border: 0;
+}
+
+.borrar {
+  margin-top: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.mas {
+  align-self: center;
+  background: rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: #fff;
+}
+
+.adjuntar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #f4f1ea;
+  color: var(--azul);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.adjuntar input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.caja { flex: 1; min-width: 0; }
+.caja input, .campo input, .alta input {
+  width: 100%;
+  border: 0;
+  background: #f4f1ea;
+  border-radius: 16px;
+  padding: 12px 14px;
+  font-size: 16px;
+}
+
+.foto-nombre { display: block; min-height: 16px; font-size: 11px; color: #66706a; padding: 2px 8px 0; }
+
+.enviar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--azul);
+  color: #fff;
+  font-size: 20px;
+}
+
+.pin { padding: 0 12px 24px; gap: 12px; }
+
+.pin-marca {
+  margin: 0 -12px;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px 16px;
+  background: var(--rojo);
+  color: #fff;
+  text-align: center;
+  border-radius: 0 0 18px 18px;
+}
+
+.pin-marca img { margin: 0 auto 8px; display: block; }
+
+.lcd {
+  background: #102010;
+  border-radius: 8px;
+  text-align: center;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.lcd-etiqueta {
+  display: block;
+  color: #8fbf8f;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.lcd-puntos {
+  display: block;
+  margin-top: 6px;
+  color: #5cff5c;
+  font-size: 28px;
+  letter-spacing: 0.4em;
+  font-family: Consolas, ui-monospace, monospace;
+}
+
+.teclado, .alta, .persona, .alta-empleado, .resumen-personal {
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.fila-teclas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+
+.tecla {
+  min-height: 52px;
+  border-radius: 6px;
+  background: #1c1c1c;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  border-bottom: 4px solid #000;
+  text-decoration: none;
+}
+
+.tecla.cancelar { background: #c62828; font-size: 11px; }
+.tecla.borrar { background: #f9a825; color: #1c140f; font-size: 11px; }
+.tecla.entrar { background: #2e7d32; font-size: 11px; }
+.tecla:active { transform: translateY(2px); }
+.hueco { min-height: 52px; }
+
+.nota, .error, .vacio, .ayuda {
+  margin: 8px 14px;
+  font-size: 14px;
+}
+.error {
+  color: var(--rojo-oscuro);
+  font-weight: 700;
+  background: #fff4f4;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.teclado .error, .alta .error { margin: 0 0 10px; }
+.vacio { text-align: center; color: #5c564c; }
+.ayuda { color: #5c564c; margin: 0 0 8px; }
+
+.campo { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-size: 13px; font-weight: 600; }
+.check { display: flex; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
+.acciones { display: flex; gap: 8px; }
+
+.primario, .secundario, .peligro {
+  min-height: 44px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 700;
+}
+.primario { background: var(--rojo); color: #fff; }
+.secundario { background: #f4f1ea; }
+.peligro { background: #fff; color: var(--rojo); border: 1px solid var(--rojo); }
+
+.persona { margin: 0 12px 10px; }
+.persona summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.persona summary span { font-size: 13px; color: #5c564c; font-weight: 400; }
+.alta-empleado, .resumen-personal { margin: 0 12px 12px; }
+.resumen-personal p { margin: 4px 0 0; color: #5c564c; }
+
+.admin { padding-bottom: 24px; }

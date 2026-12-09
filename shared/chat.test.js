@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { claveChatValida, perteneceAlChat, vistaPrevia } from "./chat.js";
+
+const YO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const OTRO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const AJENO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+
+describe("perteneceAlChat", () => {
+  it("el general solo incluye mensajes sin destinatario", () => {
+    expect(perteneceAlChat({ destinatario_id: null, remitente_id: OTRO }, YO, "general")).toBe(true);
+    expect(perteneceAlChat({ destinatario_id: OTRO, remitente_id: YO }, YO, "general")).toBe(false);
+  });
+
+  it("el privado solo incluye el par y deja fuera al resto", () => {
+    expect(
+      perteneceAlChat({ remitente_id: OTRO, destinatario_id: YO }, YO, OTRO),
+    ).toBe(true);
+    expect(
+      perteneceAlChat({ remitente_id: YO, destinatario_id: OTRO }, YO, OTRO),
+    ).toBe(true);
+    expect(
+      perteneceAlChat({ remitente_id: AJENO, destinatario_id: OTRO }, YO, OTRO),
+    ).toBe(false);
+  });
+
+  it("rechaza una clave que no es general ni uuid", () => {
+    expect(claveChatValida("general")).toBe(true);
+    expect(claveChatValida(YO)).toBe(true);
+    expect(claveChatValida("Andrés")).toBe(false);
+    expect(perteneceAlChat({ destinatario_id: null }, YO, "Andrés")).toBe(false);
+  });
+});
+
+describe("vistaPrevia", () => {
+  it("usa un texto vacío como sin mensajes", () => {
+    expect(vistaPrevia("")).toBe("Sin mensajes");
+    expect(vistaPrevia("  Hola  ")).toBe("Hola");
+  });
+});
