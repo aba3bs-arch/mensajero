@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handler as estado } from "./estado.mjs";
-import { handler as login } from "./login.mjs";
+import { handler as estado } from "./functions/estado.mjs";
+import { handler as login } from "./functions/login.mjs";
 
 describe("funciones de Netlify sin Supabase", () => {
   it("el estado dice que falta configuración", async () => {
