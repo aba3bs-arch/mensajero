@@ -1,17 +1,20 @@
 # Publicar 3B Mensajería
 
-Hacen falta tres cosas: el repositorio en GitHub, un proyecto en Supabase y un sitio en Netlify conectado a ese repositorio.
+Hacen falta tres cosas: el repositorio en GitHub, el Supabase que ya usa pos3b y un sitio en Netlify conectado a ese repositorio.
 
-## 1. Supabase
+## 1. Supabase (el mismo de pos3b)
 
-1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. Abre **SQL Editor**, pega `supabase/migrations/20261209160000_inicial.sql` y ejecútalo una vez.
-3. En **Project Settings → API** copia la URL, la clave `anon` y la clave `service_role`.
-4. En **Authentication → Providers → Email**, deja el acceso por correo habilitado. El personal no ve un correo: el servidor crea una cuenta interna. El PIN sigue siendo de 4 dígitos.
+No crees otro proyecto. El punto de venta ya está en `https://bablzxlaospziombkpdd.supabase.co`. El mensajero usa ese.
 
-Esa migración también apaga la tabla vieja `mensajes_chat` si todavía existe. Los mensajes de la app anterior no se copian: estaban guardados por nombre, sin usuario, y cualquiera con la clave anon podía leerlos.
+1. Abre ese proyecto → **SQL Editor**, pega `supabase/migrations/20261209160000_inicial.sql` y ejecútalo una vez.
+2. En **Project Settings → API** copia la URL, la clave `anon` y la clave `service_role`. La URL y la anon son las mismas que ya usa pos3b.
+3. En **Authentication → Providers → Email**, deja el acceso por correo habilitado. El personal no ve un correo: el servidor crea una cuenta interna. El PIN sigue siendo de 4 dígitos.
 
-En **Authentication → Users** no hace falta crear a nadie a mano. El primer encargado se da de alta desde la app.
+La migración agrega tablas propias (`empleados`, `mensajes`, `lecturas`, `pin_intentos`) y un bucket privado `chat-fotos`. No reescribe ventas, `usuarios` ni el chat de la caja (`pos_mensajes`). Si en ese proyecto no existe `mensajes_chat`, ese cierre no hace nada.
+
+El personal de la caja sigue en `usuarios`. El mensajero tiene su propia lista: el primer encargado se da de alta desde la app, y el resto en Personal. No entran solos por estar en el punto de venta.
+
+No rotes la clave anon de este proyecto: pos3b la está usando. La clave que sí conviene retirar es la del proyecto viejo del mensajero, que es otro.
 
 ## 2. GitHub
 
@@ -46,9 +49,9 @@ Abre la URL de Netlify. Si la base está vacía, la app pide nombre, PIN y la cl
 
 Después, en **Personal**, da de alta al resto. Un PIN nuevo se guarda en Supabase: no se pierde al reiniciar el sitio.
 
-## 5. Rotar la clave anterior
+## 5. La clave vieja
 
-La app vieja de Streamlit tenía la clave anon dentro del código. Aunque este cambio la quita, sigue en el historial de Git. En Supabase genera una clave anon nueva y actualiza `VITE_SUPABASE_ANON_KEY` y `SUPABASE_ANON_KEY` en Netlify. Luego vuelve a desplegar.
+La app de Streamlit tenía otra clave anon, de otro proyecto, dentro del código. Sigue en el historial de Git de este repositorio. Esa clave se retira en ese proyecto viejo. La de pos3b se deja como está y se copia a Netlify.
 
 ## Qué hace cada pieza
 
