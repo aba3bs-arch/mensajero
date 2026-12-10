@@ -44,18 +44,21 @@ export function pestanas(empleado, activa, onSalir) {
   return el("nav", { class: "pestanas" }, botones);
 }
 
-export function cabeceraChat(titulo, subtitulo) {
+export function cabeceraChat(titulo, subtitulo, marca) {
   return el("header", { class: "cabecera-chat" }, [
-    el("button", {
-      type: "button",
-      class: "volver",
-      title: "Volver a chats",
-      onclick: () => {
-        location.hash = "#/chats";
-      },
-      text: "←",
-    }),
-    el("div", { class: "titulos" }, [el("h1", { text: titulo }), el("p", { text: subtitulo })]),
+    marca || null,
+    el("div", { class: "cabecera-fila" }, [
+      el("button", {
+        type: "button",
+        class: "volver",
+        title: "Volver a chats",
+        onclick: () => {
+          location.hash = "#/chats";
+        },
+        text: "←",
+      }),
+      el("div", { class: "titulos" }, [el("h1", { text: titulo }), el("p", { text: subtitulo })]),
+    ]),
   ]);
 }
 

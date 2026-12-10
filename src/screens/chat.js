@@ -12,6 +12,7 @@ import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../sha
 import { formatHora } from "../../shared/hora.js";
 import { prepararFoto } from "../foto.js";
 import { el } from "../dom.js";
+import { animarAmconnected } from "../amconnected.js";
 import { cabeceraChat } from "../ui.js";
 
 export function pantallaChat({ empleado, clave }) {
@@ -38,6 +39,7 @@ export function pantallaChat({ empleado, clave }) {
     enviar,
   ]);
   const cabecera = el("div", { class: "cabecera-slot" });
+  const marca = animarAmconnected();
   const root = el("section", { class: "chat" }, [cabecera, nota, hilo, form]);
 
   let mensajes = [];
@@ -50,7 +52,7 @@ export function pantallaChat({ empleado, clave }) {
   let foto = null;
 
   function pintarCabecera() {
-    cabecera.replaceChildren(cabeceraChat(titulo, subtitulo));
+    cabecera.replaceChildren(cabeceraChat(titulo, subtitulo, marca.node));
   }
 
   function alFinalSiHaceFalta(forzar) {
@@ -229,6 +231,7 @@ export function pantallaChat({ empleado, clave }) {
     node: root,
     destroy() {
       cancelado = true;
+      marca.detener();
       dejar();
     },
   };
