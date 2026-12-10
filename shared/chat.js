@@ -2,6 +2,11 @@ export const MENSAJE_MAX = 2000;
 export const FOTO_HORAS = 24;
 export const PAGINA = 40;
 
+/** Un poco menos de 24 h: el reloj del celular y el de Supabase no coinciden, y si no la foto no entra. */
+export function expiraFotoIso(ahora = Date.now()) {
+  return new Date(ahora + 23 * 60 * 60 * 1000).toISOString();
+}
+
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

@@ -316,8 +316,23 @@ button:focus-visible, input:focus-visible {
 .adjuntar input {
   position: absolute;
   inset: 0;
-  opacity: 0;
+  width: 100%;
+  height: 100%;
+  /* En iPhone, opacity 0 hace que la cámara devuelva la foto y el sitio la pierda. */
+  opacity: 0.02;
+  font-size: 16px;
 }
+
+.foto-previa {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-top: 4px;
+}
+
+.foto-previa[hidden] { display: none; }
 
 .caja { flex: 1; min-width: 0; }
 .caja input, .campo input, .alta input {

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { FOTO_HORAS, PAGINA } from "../shared/chat.js";
+import { expiraFotoIso, PAGINA } from "../shared/chat.js";
 
 const url = import.meta.env.VITE_SUPABASE_URL || "";
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
@@ -135,7 +135,7 @@ export async function enviarFoto(yo, clave, file, caption) {
   });
   if (subida.error) throw new Error("No se pudo subir la foto.");
 
-  const expira = new Date(Date.now() + FOTO_HORAS * 60 * 60 * 1000).toISOString();
+  const expira = expiraFotoIso();
   const { data, error } = await supabase
     .from("mensajes")
     .insert({
