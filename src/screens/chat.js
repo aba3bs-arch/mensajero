@@ -1,0 +1,235 @@
+import {
+  borrarMensaje,
+  escucharMensajes,
+  enviarFoto,
+  enviarTexto,
+  listarEmpleados,
+  marcarLeido,
+  mensajesDe,
+  urlFoto,
+} from "../api.js";
+import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
+import { formatHora } from "../../shared/hora.js";
+import { prepararFoto } from "../foto.js";
+import { el } from "../dom.js";
+import { cabeceraChat } from "../ui.js";
+
+export function pantallaChat({ empleado, clave }) {
+  if (!claveChatValida(clave)) {
+    location.hash = "#/chats";
+    return { node: el("section"), destroy() {} };
+  }
+
+  const hilo = el("div", { class: "hilo" });
+  const nota = el("p", { class: "nota" });
+  const texto = el("input", {
+    type: "text",
+    maxlength: String(MENSAJE_MAX),
+    placeholder: "Mensaje",
+    autocomplete: "off",
+    enterkeyhint: "send",
+  });
+  const archivo = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
+  const fotoNombre = el("span", { class: "foto-nombre" });
+  const enviar = el("button", { type: "submit", class: "enviar", text: "➤", title: "Enviar" });
+  const form = el("form", { class: "composer" }, [
+    el("label", { class: "adjuntar", title: "Foto temporal, 24 h" }, [el("span", { text: "Foto" }), archivo]),
+    el("div", { class: "caja" }, [texto, fotoNombre]),
+    enviar,
+  ]);
+  const cabecera = el("div", { class: "cabecera-slot" });
+  const root = el("section", { class: "chat" }, [cabecera, nota, hilo, form]);
+
+  let mensajes = [];
+  let nombres = new Map([[empleado.id, empleado.nombre]]);
+  let titulo = clave === "general" ? "Chat general" : "Chat";
+  let subtitulo = clave === "general" ? "Todos en la tienda" : "";
+  let hayMas = false;
+  let ocupado = false;
+  let cancelado = false;
+  let foto = null;
+
+  function pintarCabecera() {
+    cabecera.replaceChildren(cabeceraChat(titulo, subtitulo));
+  }
+
+  function alFinalSiHaceFalta(forzar) {
+    const cerca = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 120;
+    if (forzar || cerca) hilo.scrollTop = hilo.scrollHeight;
+  }
+
+  async function pintar() {
+    const previo = hilo.scrollHeight;
+    const anclado = hilo.scrollTop;
+    hilo.replaceChildren();
+    if (hayMas) {
+      hilo.append(
+        el("button", {
+          type: "button",
+          class: "mas",
+          text: "Mensajes anteriores",
+          onclick: () => cargarAnteriores(),
+        }),
+      );
+    }
+    for (const msg of mensajes) hilo.append(await burbuja(msg));
+    if (!mensajes.length) {
+      hilo.append(
+        el("p", {
+          class: "vacio",
+          text: clave === "general" ? "Aún no hay mensajes en el chat general." : "Chat privado vacío.",
+        }),
+      );
+    }
+    if (anclado === 0 && previo > 0 && hayMas) {
+      hilo.scrollTop = hilo.scrollHeight - previo;
+    }
+  }
+
+  async function burbuja(msg) {
+    const propio = msg.remitente_id === empleado.id;
+    const cuerpo = [el("p", { class: "texto", text: msg.mensaje || "" })];
+    if (!msg.mensaje) cuerpo.pop();
+    if (msg.imagen_path) {
+      const src = await urlFoto(msg.imagen_path);
+      if (src) {
+        cuerpo.unshift(el("img", { src, alt: "Foto" }));
+        cuerpo.push(el("span", { class: "caduca", text: "Foto temporal · 24 h" }));
+      }
+    }
+    if (!propio && clave === "general") {
+      cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
+    }
+    cuerpo.push(el("time", { text: formatHora(msg.creado_at) }));
+    if (empleado.admin) {
+      cuerpo.push(
+        el("button", {
+          type: "button",
+          class: "borrar",
+          text: "Borrar",
+          onclick: async () => {
+            if (!window.confirm("¿Borrar este mensaje?")) return;
+            try {
+              await borrarMensaje(msg.id);
+              mensajes = mensajes.filter((item) => item.id !== msg.id);
+              await pintar();
+            } catch (error) {
+              nota.textContent = error.message;
+            }
+          },
+        }),
+      );
+    }
+    return el("article", { class: propio ? "burbuja propia" : "burbuja" }, cuerpo);
+  }
+
+  function agregar(msg) {
+    if (!perteneceAlChat(msg, empleado.id, clave)) return;
+    if (mensajes.some((item) => item.id === msg.id)) return;
+    mensajes.push(msg);
+    mensajes.sort((a, b) => Date.parse(a.creado_at) - Date.parse(b.creado_at));
+    pintar().then(() => alFinalSiHaceFalta(msg.remitente_id === empleado.id));
+    marcarLeido(empleado.id, clave);
+  }
+
+  async function cargarInicial() {
+    const gente = await listarEmpleados();
+    if (cancelado) return;
+    for (const persona of gente) nombres.set(persona.id, persona.nombre);
+    if (clave !== "general") {
+      const otro = gente.find((persona) => persona.id === clave && persona.activo);
+      if (!otro) {
+        location.hash = "#/chats";
+        return;
+      }
+      titulo = otro.nombre;
+      subtitulo = otro.puesto || "Tienda";
+    }
+    pintarCabecera();
+    const pagina = await mensajesDe(clave, empleado.id);
+    if (cancelado) return;
+    mensajes = pagina;
+    hayMas = pagina.length === PAGINA;
+    await pintar();
+    alFinalSiHaceFalta(true);
+    await marcarLeido(empleado.id, clave);
+  }
+
+  async function cargarAnteriores() {
+    const primero = mensajes[0];
+    if (!primero) return;
+    const altura = hilo.scrollHeight;
+    const pagina = await mensajesDe(clave, empleado.id, primero.creado_at);
+    const nuevos = pagina.filter((msg) => !mensajes.some((item) => item.id === msg.id));
+    hayMas = pagina.length === PAGINA;
+    mensajes = [...nuevos, ...mensajes];
+    await pintar();
+    hilo.scrollTop = hilo.scrollHeight - altura;
+  }
+
+  archivo.addEventListener("change", async () => {
+    foto = null;
+    fotoNombre.textContent = "";
+    const file = archivo.files?.[0];
+    if (!file) return;
+    try {
+      foto = await prepararFoto(file);
+      fotoNombre.textContent = "Foto lista · se borra en 24 h";
+    } catch (error) {
+      archivo.value = "";
+      nota.textContent = error.message;
+    }
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (ocupado) return;
+    const caption = texto.value.trim();
+    if (!caption && !foto) {
+      nota.textContent = "Escribe un mensaje o elige una foto.";
+      return;
+    }
+    if (caption.length > MENSAJE_MAX) {
+      nota.textContent = "El mensaje es demasiado largo.";
+      return;
+    }
+    ocupado = true;
+    enviar.disabled = true;
+    nota.textContent = "";
+    try {
+      const msg = foto
+        ? await enviarFoto(empleado.id, clave, foto, caption)
+        : await enviarTexto(empleado.id, clave, caption);
+      texto.value = "";
+      archivo.value = "";
+      foto = null;
+      fotoNombre.textContent = "";
+      agregar(msg);
+    } catch (error) {
+      nota.textContent = error.message;
+    } finally {
+      ocupado = false;
+      enviar.disabled = false;
+      texto.focus();
+    }
+  });
+
+  const dejar = escucharMensajes(agregar, (viejo) => {
+    if (!viejo?.id) return;
+    mensajes = mensajes.filter((item) => item.id !== viejo.id);
+    pintar();
+  });
+
+  pintarCabecera();
+  cargarInicial().catch((error) => {
+    nota.textContent = error.message;
+  });
+
+  return {
+    node: root,
+    destroy() {
+      cancelado = true;
+      dejar();
+    },
+  };
+}

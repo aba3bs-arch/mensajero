@@ -1,0 +1,29 @@
+export const MENSAJE_MAX = 2000;
+export const FOTO_HORAS = 24;
+export const PAGINA = 40;
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function esUuid(valor) {
+  return UUID.test(String(valor ?? ""));
+}
+
+export function claveChatValida(clave) {
+  return clave === "general" || esUuid(clave);
+}
+
+/** Un evento de tiempo real solo entra al hilo abierto. */
+export function perteneceAlChat(msg, yo, chatClave) {
+  if (!msg || !yo || !claveChatValida(chatClave)) return false;
+  if (chatClave === "general") return msg.destinatario_id == null;
+  return (
+    (msg.remitente_id === yo && msg.destinatario_id === chatClave) ||
+    (msg.remitente_id === chatClave && msg.destinatario_id === yo)
+  );
+}
+
+export function vistaPrevia(texto) {
+  const limpio = String(texto ?? "").trim();
+  return limpio || "Sin mensajes";
+}

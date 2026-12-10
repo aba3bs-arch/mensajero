@@ -1,9 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.netlify/
 __pycache__/
 *.py[cod]
-.env
-.venv/
-venv/
-.streamlit/secrets.toml
+.streamlit/
 secrets_para_nube.toml
 usuarios_pin.json
 .DS_Store

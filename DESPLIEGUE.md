@@ -1,80 +1,62 @@
-# 3B OFFICIAL — usar desde cualquier red (Streamlit Cloud)
+# Publicar 3B Mensajería
 
-Con esto la app queda en una URL pública (HTTPS). Funciona con WiFi, datos móviles u otra sucursal. **No hace falta tener la PC encendida.**
+Hacen falta tres cosas: el repositorio en GitHub, el Supabase que ya usa pos3b y un sitio en Netlify conectado a ese repositorio.
 
----
+## 1. Supabase (el mismo de pos3b)
 
-## Hoy (5 minutos en tu PC)
+No crees otro proyecto. El punto de venta ya está en `https://bablzxlaospziombkpdd.supabase.co`. El mensajero usa ese.
 
-### 1. Generar los Secrets
+1. Abre ese proyecto → **SQL Editor**, pega `supabase/migrations/20261209160000_inicial.sql` y ejecútalo una vez.
+2. En **Project Settings → API** copia la URL, la clave `anon` y la clave `service_role`. La URL y la anon son las mismas que ya usa pos3b.
+3. En **Authentication → Providers → Email**, deja el acceso por correo habilitado. El personal no ve un correo: el servidor crea una cuenta interna. El PIN sigue siendo de 4 dígitos.
 
-En la carpeta del proyecto:
+La migración agrega tablas propias (`empleados`, `mensajes`, `lecturas`, `pin_intentos`) y un bucket privado `chat-fotos`. No reescribe ventas, `usuarios` ni el chat de la caja (`pos_mensajes`). Si en ese proyecto no existe `mensajes_chat`, ese cierre no hace nada.
 
-```bat
-python generar_secrets_cloud.py
-```
+El personal de la caja sigue en `usuarios`. El mensajero tiene su propia lista: el primer encargado se da de alta desde la app, y el resto en Personal. No entran solos por estar en el punto de venta.
 
-Se crean:
+No rotes la clave anon de este proyecto: pos3b la está usando. La clave que sí conviene retirar es la del proyecto viejo del mensajero, que es otro.
 
-- `.streamlit/secrets.toml` — para seguir probando en tu PC
-- `secrets_para_nube.toml` — **lo pegarás mañana en Streamlit Cloud**
+## 2. GitHub
 
-### 2. Subir el proyecto a GitHub
+El código ya está en GitHub. Netlify construye a partir de la rama que elijas (normalmente `main`, después de fusionar el cambio).
 
-1. Crea un repositorio en [github.com](https://github.com) (**recomendado: privado**).
-2. Sube toda la carpeta `MENSAJERO` (sin `.streamlit/secrets.toml` ni `secrets_para_nube.toml`; ya están en `.gitignore`).
+Cada push corre la verificación de GitHub Actions: pruebas y build.
 
-Si no tienes Git instalado, en GitHub: **Add file → Upload files** y arrastra los archivos del proyecto.
+## 3. Netlify
 
----
+1. En [app.netlify.com](https://app.netlify.com) elige **Add new site → Import an existing project** y autoriza GitHub.
+2. Elige este repositorio. Netlify lee `netlify.toml`: build `npm run build`, carpeta `dist`, funciones en `netlify/functions`.
+3. En **Site configuration → Environment variables** agrega:
 
-## Mañana (prueba desde el celular)
+| Variable | Dónde | Valor |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | Builds y Functions | URL del proyecto |
+| `VITE_SUPABASE_ANON_KEY` | Builds y Functions | clave anon |
+| `SUPABASE_URL` | Functions | la misma URL |
+| `SUPABASE_ANON_KEY` | Functions | la misma clave anon |
+| `SUPABASE_SERVICE_ROLE_KEY` | **solo Functions** | clave service_role |
+| `SETUP_SECRET` | **solo Functions** | una frase de al menos 8 caracteres |
 
-### 3. Publicar en Streamlit Cloud
+`PIN_PEPPER` es opcional. Si la dejas vacía, el acceso usa `SETUP_SECRET`. No la cambies después: los PIN dejarían de entrar hasta resetearlos.
 
-1. Entra a [share.streamlit.io](https://share.streamlit.io) e inicia sesión con GitHub.
-2. **Create app** → elige tu repositorio.
-3. **Main file path:** `app_chat_3b.py`
-4. **Deploy**
+La clave `service_role` no lleva prefijo `VITE_`. Ese prefijo se publica en el sitio.
 
-### 4. Pegar Secrets (obligatorio)
+4. **Deploy**. Las variables `VITE_` se hornean en el build: si las agregas después, vuelve a desplegar.
 
-1. En la app desplegada: **⚙️ Settings → Secrets**.
-2. Abre en tu PC el archivo `secrets_para_nube.toml`.
-3. Copia **todo** el contenido y pégalo en Secrets.
-4. **Save** → **Reboot app** (o espera a que reinicie).
+## 4. Primer encargado
 
-### 5. Probar
+Abre la URL de Netlify. Si la base está vacía, la app pide nombre, PIN y la clave de instalación (`SETUP_SECRET`). Ese usuario queda como administrador.
 
-Abre la URL que te da Streamlit (ej. `https://mensajero-3b.streamlit.app`) en el celular **con datos móviles** (sin WiFi de la tienda).
+Después, en **Personal**, da de alta al resto. Un PIN nuevo se guarda en Supabase: no se pierde al reiniciar el sitio.
 
-- Entra con tu PIN como siempre.
-- Chat, fotos y mensajes privados usan Supabase (ya en la nube).
+## 5. La clave vieja
 
----
+La app de Streamlit tenía otra clave anon, de otro proyecto, dentro del código. Sigue en el historial de Git de este repositorio. Esa clave se retira en ese proyecto viejo. La de pos3b se deja como está y se copia a Netlify.
 
-## Importante
+## Qué hace cada pieza
 
-| Tema | Detalle |
-|------|---------|
-| **PC local** | `iniciar_para_celular.bat` sigue sirviendo solo en la misma WiFi. |
-| **Admin en la nube** | Cambios de empleados/PIN duran la sesión. Para dejarlos fijos, vuelve a ejecutar `generar_secrets_cloud.py` y actualiza Secrets en Streamlit. |
-| **PINs** | No subas `secrets_para_nube.toml` a GitHub público. |
-| **PWA / pantalla completa** | En la URL de Streamlit también funciona “Añadir a pantalla de inicio”. |
+- **GitHub** guarda el código y corre las pruebas.
+- **Netlify** publica el sitio y ejecuta el login. El PIN se comprueba ahí, con un tope de 5 intentos cada 15 minutos por IP. El navegador nunca ve la clave service_role.
+- **Supabase** guarda empleados, mensajes y fotos. Un empleado solo lee el chat general y los privados en los que participa. La foto vive en un bucket privado y se borra a las 24 horas.
 
----
-
-## Si algo falla mañana
-
-- **Pantalla en blanco o error de Supabase:** revisa que pegaste bien `secrets_para_nube.toml` en Secrets.
-- **PIN no entra:** los usuarios deben estar en `usuarios_pin_json` dentro de Secrets (el script los copia desde `usuarios_pin.json`).
-- **Chat privado o fotos:** en Supabase ejecuta los SQL `supabase_chat_privado.sql` y `supabase_fotos_temp.sql` (una sola vez).
-
----
-
-## Resumen rápido
-
-```
-PC hoy:     python generar_secrets_cloud.py  →  subir a GitHub
-Mañana:     share.streamlit.io  →  app_chat_3b.py  →  Secrets  →  probar URL en el celular
-```
+La hora de los mensajes es la de Hermosillo. La lista muestra el último mensaje y cuántos no se han abierto. Si desactivas a alguien, su sesión deja de poder leer y escribir.
