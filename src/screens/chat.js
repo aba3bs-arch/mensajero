@@ -10,7 +10,7 @@ import {
 } from "../api.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
-import { prepararFoto } from "../foto.js";
+import { opcionesFoto, prepararFoto } from "../foto.js";
 import { el } from "../dom.js";
 import { animarAmconnected } from "../amconnected.js";
 import { cabeceraChat } from "../ui.js";
@@ -30,11 +30,19 @@ export function pantallaChat({ empleado, clave }) {
     autocomplete: "off",
     enterkeyhint: "send",
   });
-  const archivo = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp" });
+  const camara = el("input", opcionesFoto(true));
+  const archivo = el("input", opcionesFoto(false));
   const fotoNombre = el("span", { class: "foto-nombre" });
   const enviar = el("button", { type: "submit", class: "enviar", text: "➤", title: "Enviar" });
   const form = el("form", { class: "composer" }, [
-    el("label", { class: "adjuntar", title: "Foto temporal, 24 h" }, [el("span", { text: "Foto" }), archivo]),
+    el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h" }, [
+      el("span", { text: "Cámara" }),
+      camara,
+    ]),
+    el("label", { class: "adjuntar", title: "Elegir una foto de la galería. Se borra en 24 h" }, [
+      el("span", { text: "Foto" }),
+      archivo,
+    ]),
     el("div", { class: "caja" }, [texto, fotoNombre]),
     enviar,
   ]);
@@ -173,19 +181,23 @@ export function pantallaChat({ empleado, clave }) {
     hilo.scrollTop = hilo.scrollHeight - altura;
   }
 
-  archivo.addEventListener("change", async () => {
+  async function usarArchivo(input) {
     foto = null;
     fotoNombre.textContent = "";
-    const file = archivo.files?.[0];
+    const file = input.files?.[0];
     if (!file) return;
     try {
       foto = await prepararFoto(file);
       fotoNombre.textContent = "Foto lista · se borra en 24 h";
+      nota.textContent = "";
     } catch (error) {
-      archivo.value = "";
+      input.value = "";
       nota.textContent = error.message;
     }
-  });
+  }
+
+  camara.addEventListener("change", () => usarArchivo(camara));
+  archivo.addEventListener("change", () => usarArchivo(archivo));
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -207,6 +219,7 @@ export function pantallaChat({ empleado, clave }) {
         ? await enviarFoto(empleado.id, clave, foto, caption)
         : await enviarTexto(empleado.id, clave, caption);
       texto.value = "";
+      camara.value = "";
       archivo.value = "";
       foto = null;
       fotoNombre.textContent = "";
