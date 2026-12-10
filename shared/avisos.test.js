@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import {
+  claveDelMensaje,
+  debeMostrarTarjeta,
+  debeOfrecerApk,
+  debePedirAvisos,
+  debeSonar,
+  destinoAviso,
+  mensajeEsParaMi,
+  modoInstalacion,
+  resumenAviso,
+  textoConteo,
+  tituloConBadge,
+  totalNoLeidos,
+} from "./avisos.js";
+
+const YO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+describe("conteo de mensajes", () => {
+  it("suma los no leídos y arma el texto del icono", () => {
+    const filas = [
+      { chat_clave: "general", titulo: "Chat general", no_leidos: 2, ultimo_en: "2026-12-10T18:00:00Z", ultimo_mensaje: "Hola" },
+      { chat_clave: YO, titulo: "Ana", no_leidos: 1, ultimo_en: "2026-12-10T19:00:00Z", ultimo_mensaje: "Foto" },
+    ];
+    expect(totalNoLeidos(filas)).toBe(3);
+    expect(textoConteo(0)).toBe("Sin mensajes nuevos");
+    expect(textoConteo(1)).toBe("1 mensaje nuevo");
+    expect(textoConteo(3)).toBe("3 mensajes nuevos");
+    expect(textoConteo(120)).toBe("99+ mensajes nuevos");
+    expect(tituloConBadge(3)).toBe("(3) 3B Official");
+    expect(tituloConBadge(0)).toBe("3B Official");
+    const aviso = resumenAviso(filas);
+    expect(aviso.titulo).toBe("3 mensajes nuevos");
+    expect(aviso.cuerpo).toBe("Ana: Foto");
+    expect(aviso.clave).toBe(YO);
+  });
+});
+
+describe("instalación y avisos", () => {
+  it("elige cómo instalar y cuándo pedir el permiso", () => {
+    expect(modoInstalacion({ instalada: false, ios: false, hayPrompt: true })).toBe("prompt");
+    expect(modoInstalacion({ instalada: false, ios: true, hayPrompt: false })).toBe("ios");
+    expect(modoInstalacion({ instalada: false, ios: false, hayPrompt: false })).toBe("menu");
+    expect(modoInstalacion({ instalada: true, ios: true, hayPrompt: false })).toBe("lista");
+    expect(debePedirAvisos({ permiso: "default", soportado: true })).toBe(true);
+    expect(debePedirAvisos({ permiso: "granted", soportado: true })).toBe(false);
+    expect(debePedirAvisos({ permiso: "default", soportado: false })).toBe(false);
+    expect(debeOfrecerApk({ ios: false, enApp: false })).toBe(true);
+    expect(debeOfrecerApk({ ios: true, enApp: false })).toBe(false);
+    expect(debeOfrecerApk({ ios: false, enApp: true })).toBe(false);
+    expect(debeMostrarTarjeta({ ios: false, enApp: false, instalada: true, permiso: "granted", soportado: true })).toBe(true);
+    expect(debeMostrarTarjeta({ ios: true, enApp: false, instalada: false, permiso: "granted", soportado: true })).toBe(true);
+    expect(debeMostrarTarjeta({ ios: true, enApp: false, instalada: true, permiso: "granted", soportado: true })).toBe(false);
+    expect(debeMostrarTarjeta({ ios: false, enApp: true, instalada: true, permiso: "denied", soportado: true })).toBe(true);
+    expect(debeSonar({ visible: true, hash: "#/chat/general", clave: "general" })).toBe(false);
+    expect(debeSonar({ visible: false, hash: "#/chat/general", clave: "general" })).toBe(true);
+    expect(debeSonar({ visible: true, hash: "#/chats", clave: "general" })).toBe(true);
+    expect(claveDelMensaje({ destinatario_id: null, remitente_id: "otro" }, YO)).toBe("general");
+  });
+
+  it("abre el chat del aviso y rechaza otra ruta", () => {
+    expect(destinoAviso("general")).toBe("/#/chat/general");
+    expect(destinoAviso(YO)).toBe(`/#/chat/${YO}`);
+    expect(destinoAviso("https://otro.example")).toBe("/#/chats");
+  });
+
+  it("un mensaje es mío si es general o va dirigido a mí", () => {
+    expect(mensajeEsParaMi({ remitente_id: "otro", destinatario_id: null }, YO)).toBe(true);
+    expect(mensajeEsParaMi({ remitente_id: "otro", destinatario_id: YO }, YO)).toBe(true);
+    expect(mensajeEsParaMi({ remitente_id: YO, destinatario_id: null }, YO)).toBe(false);
+    expect(mensajeEsParaMi({ remitente_id: "otro", destinatario_id: "ajeno" }, YO)).toBe(false);
+  });
+});

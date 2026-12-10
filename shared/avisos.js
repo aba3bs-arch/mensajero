@@ -1,0 +1,78 @@
+import { esUuid, vistaPrevia } from "./chat.js";
+
+export function totalNoLeidos(filas) {
+  return (filas ?? []).reduce((suma, fila) => suma + (Number(fila.no_leidos) || 0), 0);
+}
+
+export function textoConteo(total) {
+  const n = Math.max(0, Math.floor(Number(total) || 0));
+  if (n <= 0) return "Sin mensajes nuevos";
+  if (n === 1) return "1 mensaje nuevo";
+  if (n > 99) return "99+ mensajes nuevos";
+  return `${n} mensajes nuevos`;
+}
+
+export function tituloConBadge(total, base = "3B Official") {
+  const n = Math.max(0, Math.floor(Number(total) || 0));
+  if (n <= 0) return base;
+  return `(${n > 99 ? "99+" : n}) ${base}`;
+}
+
+export function resumenAviso(filas) {
+  const lista = filas ?? [];
+  const total = totalNoLeidos(lista);
+  const pendientes = lista
+    .filter((fila) => Number(fila.no_leidos) > 0)
+    .sort((a, b) => (Date.parse(b.ultimo_en || "") || 0) - (Date.parse(a.ultimo_en || "") || 0));
+  const reciente = pendientes[0];
+  return {
+    total,
+    titulo: textoConteo(total),
+    cuerpo: reciente ? `${reciente.titulo}: ${vistaPrevia(reciente.ultimo_mensaje)}` : "Tienes mensajes sin leer.",
+    clave: reciente?.chat_clave || "",
+  };
+}
+
+export function mensajeEsParaMi(msg, yo) {
+  if (!msg || !yo || msg.remitente_id === yo) return false;
+  return msg.destinatario_id == null || msg.destinatario_id === yo;
+}
+
+export function destinoAviso(clave) {
+  if (clave === "general" || esUuid(clave)) return `/#/chat/${clave}`;
+  return "/#/chats";
+}
+
+export function modoInstalacion({ instalada, ios, hayPrompt }) {
+  if (instalada) return "lista";
+  if (hayPrompt) return "prompt";
+  if (ios) return "ios";
+  return "menu";
+}
+
+export function debePedirAvisos({ permiso, soportado }) {
+  if (!soportado || permiso === "granted" || permiso === "denied" || permiso === "unsupported") return false;
+  return true;
+}
+
+export function debeOfrecerApk({ ios, enApp }) {
+  return !ios && !enApp;
+}
+
+export function debeMostrarTarjeta({ ios, enApp, instalada, permiso, soportado }) {
+  if (debeOfrecerApk({ ios, enApp })) return true;
+  if (ios && !instalada) return true;
+  if (!soportado) return false;
+  return permiso !== "granted";
+}
+
+export function claveDelMensaje(msg, yo) {
+  if (!msg || !yo) return "";
+  if (msg.destinatario_id == null) return "general";
+  return msg.remitente_id === yo ? String(msg.destinatario_id || "") : String(msg.remitente_id || "");
+}
+
+export function debeSonar({ visible, hash, clave }) {
+  if (clave && visible && hash === `#/chat/${clave}`) return false;
+  return true;
+}
