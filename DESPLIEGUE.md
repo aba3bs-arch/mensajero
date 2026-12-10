@@ -24,9 +24,11 @@ Cada push corre la verificación de GitHub Actions: pruebas y build.
 
 ## 3. Netlify
 
-1. En [app.netlify.com](https://app.netlify.com) elige **Add new site → Import an existing project** y autoriza GitHub.
-2. Elige este repositorio. Netlify lee `netlify.toml`: build `npm run build`, carpeta `dist`, funciones en `netlify/functions`.
-3. En **Site configuration → Environment variables** agrega:
+El sitio ya existe: [am-msj](https://am-msj.netlify.app). Las variables y los despliegues van en ese proyecto. No hace falta crear otro.
+
+1. En [app.netlify.com](https://app.netlify.com) abre el proyecto **am-msj**.
+2. Netlify lee `netlify.toml`: build `npm run build`, carpeta `dist`, funciones en `netlify/functions`.
+3. En **Project configuration → Environment variables** agrega, con alcance **All scopes** y contexto **Production**:
 
 | Variable | Dónde | Valor |
 | --- | --- | --- |
@@ -41,11 +43,11 @@ Cada push corre la verificación de GitHub Actions: pruebas y build.
 
 La clave `service_role` no lleva prefijo `VITE_`. Ese prefijo se publica en el sitio.
 
-4. **Deploy**. Las variables `VITE_` se hornean en el build: si las agregas después, vuelve a desplegar.
+4. **Deploys → Trigger deploy → Clear cache and deploy site**. Las variables `VITE_` se hornean en el build: si las agregas después, este paso vuelve a publicarlas. Cuando termine, `https://am-msj.netlify.app/api/estado` debe decir `"configurado": true`.
 
 ## 4. Primer encargado
 
-Abre la URL de Netlify. Si la base está vacía, la app pide nombre, PIN y la clave de instalación (`SETUP_SECRET`). Ese usuario queda como administrador.
+Abre https://am-msj.netlify.app. Si la base está vacía, la app pide nombre, PIN y la clave de instalación (`SETUP_SECRET`). Ese usuario queda como administrador.
 
 Después, en **Personal**, da de alta al resto. Un PIN nuevo se guarda en Supabase: no se pierde al reiniciar el sitio.
 
