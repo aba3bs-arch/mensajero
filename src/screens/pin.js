@@ -1,5 +1,7 @@
 import { estado, entrar, primeraVez } from "../api.js";
 import { el } from "../dom.js";
+import { tarjetaInstalar } from "../instalar.js";
+import { prepararSonido } from "../sonido.js";
 import { validarPin, PIN_LONGITUD } from "../../shared/pin.js";
 
 const TECLAS = [
@@ -11,6 +13,7 @@ const TECLAS = [
 
 export function pantallaPin({ onEntra }) {
   const root = el("section", { class: "pin" });
+  const instalar = tarjetaInstalar();
   let buffer = "";
   let ocupado = false;
   let modo = "cargando";
@@ -28,7 +31,7 @@ export function pantallaPin({ onEntra }) {
     );
 
     if (modo === "cargando") {
-      root.append(el("p", { class: "nota", text: "Cargando…" }));
+      root.append(el("p", { class: "nota", text: "Cargando…" }), instalar);
       return;
     }
     if (modo === "sin-servidor") {
@@ -37,6 +40,7 @@ export function pantallaPin({ onEntra }) {
           class: "nota",
           text: "No se alcanzó el servidor. En local usa netlify dev. En Netlify revisa las variables de entorno.",
         }),
+        instalar,
       );
       return;
     }
@@ -48,11 +52,13 @@ export function pantallaPin({ onEntra }) {
             error ||
             "Falta conectar Supabase. En Netlify definen VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY y SETUP_SECRET. La guía está en DESPLIEGUE.md.",
         }),
+        instalar,
       );
       return;
     }
     if (modo === "alta") root.append(formularioAlta());
-    else root.append(teclado());
+    else if (modo === "pin") root.append(teclado());
+    root.append(instalar);
   }
 
   function lcd() {
@@ -178,6 +184,7 @@ export function pantallaPin({ onEntra }) {
   }
 
   async function intentar() {
+    prepararSonido();
     const formato = validarPin(buffer);
     if (formato) return fallar(formato);
     const pin = buffer;
@@ -210,7 +217,9 @@ export function pantallaPin({ onEntra }) {
 
   return {
     node: root,
-    destroy() {},
+    destroy() {
+      instalar.limpiar?.();
+    },
   };
 }
 

@@ -1,15 +1,26 @@
-import { cerrarSesion, limpiarExpirados, miFicha, supabase, supabaseConfigurado } from "./api.js";
+import { cerrarSesion, escucharMensajes, limpiarExpirados, miFicha, resumen, supabase, supabaseConfigurado } from "./api.js";
+import { claveDelMensaje, debeSonar, mensajeEsParaMi, resumenAviso, tituloConBadge } from "../shared/avisos.js";
 import { claveChatValida } from "../shared/chat.js";
+import { avisarLlegada, ponerBadge } from "./avisos.js";
+import { guardarInstalacion } from "./instalar.js";
+import { prepararSonido } from "./sonido.js";
 import { pantallaAdmin } from "./screens/admin.js";
 import { pantallaChat } from "./screens/chat.js";
 import { pantallaLista } from "./screens/lista.js";
 import { entrarConPin, pantallaPin } from "./screens/pin.js";
 import "./styles.css";
 
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  guardarInstalacion(event);
+});
+window.addEventListener("appinstalled", () => guardarInstalacion(null));
+
 const app = document.querySelector("#app");
 let empleado = null;
 let vista = null;
 let vigilando = false;
+let dejarAvisos = () => {};
 
 function ruta() {
   const hash = location.hash || "#/chats";
@@ -58,13 +69,16 @@ function pintar() {
 }
 
 async function onEntra(pin) {
+  prepararSonido();
   empleado = await entrarConPin(pin);
   vigilar();
+  vigilarAvisos();
   if (location.hash !== "#/chats") location.hash = "#/chats";
   else pintar();
 }
 
 async function onSalir() {
+  dejarAvisos();
   empleado = null;
   await cerrarSesion();
   if (location.hash !== "#/") location.hash = "#/";
@@ -94,6 +108,74 @@ function vigilar() {
   });
 }
 
+function vigilarAvisos() {
+  if (!empleado) return;
+  dejarAvisos();
+  const yo = empleado.id;
+  let timer = 0;
+  let ultimo = 0;
+  let listo = false;
+  let cancelado = false;
+  let pendiente = null;
+
+  async function actualizar(porMensaje) {
+    if (cancelado || !empleado) return;
+    try {
+      const aviso = resumenAviso(await resumen());
+      if (cancelado) return;
+      document.title = tituloConBadge(aviso.total);
+      await ponerBadge(aviso.total);
+      const visible = document.visibilityState === "visible";
+      const clave = (porMensaje && claveDelMensaje(pendiente, yo)) || aviso.clave;
+      if (listo && porMensaje && aviso.total > ultimo && debeSonar({ visible, hash: location.hash, clave })) {
+        await avisarLlegada({
+          titulo: aviso.titulo,
+          cuerpo: aviso.cuerpo,
+          total: aviso.total,
+          clave: aviso.clave,
+          visible,
+        });
+      }
+      ultimo = aviso.total;
+      listo = true;
+    } catch {
+      /* Sin red el número se queda como estaba. */
+    }
+  }
+
+  const dejarCanal = escucharMensajes(
+    (msg) => {
+      if (!mensajeEsParaMi(msg, yo)) return;
+      pendiente = msg;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => actualizar(true), 300);
+    },
+    () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => actualizar(false), 300);
+    },
+  );
+  const alVer = () => {
+    if (document.visibilityState === "visible") actualizar(false);
+  };
+  const alRuta = () => actualizar(false);
+  document.addEventListener("visibilitychange", alVer);
+  window.addEventListener("hashchange", alRuta);
+  actualizar(false);
+
+  dejarAvisos = () => {
+    if (cancelado) return;
+    cancelado = true;
+    window.clearTimeout(timer);
+    dejarCanal();
+    document.removeEventListener("visibilitychange", alVer);
+    window.removeEventListener("hashchange", alRuta);
+    document.title = "3B Official";
+    ponerBadge(0);
+    dejarAvisos = () => {};
+  };
+}
+
 async function arrancar() {
   if (supabaseConfigurado && supabase) {
     const { data } = await supabase.auth.getSession();
@@ -108,11 +190,19 @@ async function arrancar() {
         await cerrarSesion();
       } else {
         vigilar();
+        vigilarAvisos();
         limpiarExpirados();
       }
     }
   }
   window.addEventListener("hashchange", pintar);
+  navigator.serviceWorker?.addEventListener("message", (event) => {
+    const destino = event.data?.destino;
+    if (event.data?.tipo !== "abrir" || typeof destino !== "string") return;
+    const url = new URL(destino, location.origin);
+    if (url.origin !== location.origin) return;
+    if (url.hash) location.hash = url.hash;
+  });
   pintar();
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});

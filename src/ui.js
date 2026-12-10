@@ -15,15 +15,20 @@ export function marca(linea) {
 }
 
 export function pestanas(empleado, activa, onSalir) {
+  const cuenta = el("span", { class: "cuenta-chats" });
+  cuenta.hidden = true;
   const botones = [
-    el("button", {
-      type: "button",
-      class: activa === "chats" ? "tab activo" : "tab",
-      onclick: () => {
-        location.hash = "#/chats";
+    el(
+      "button",
+      {
+        type: "button",
+        class: activa === "chats" ? "tab activo" : "tab",
+        onclick: () => {
+          location.hash = "#/chats";
+        },
       },
-      text: "Chats",
-    }),
+      ["Chats", cuenta],
+    ),
   ];
   if (empleado.admin) {
     botones.push(
@@ -46,6 +51,14 @@ export function pestanas(empleado, activa, onSalir) {
     }),
   );
   return el("nav", { class: "pestanas" }, botones);
+}
+
+export function ponerCuentaChats(nav, total) {
+  const badge = nav?.querySelector(".cuenta-chats");
+  if (!badge) return;
+  const n = Math.max(0, Math.floor(Number(total) || 0));
+  badge.hidden = n === 0;
+  badge.textContent = n > 99 ? "99+" : String(n);
 }
 
 export function cabeceraChat(titulo, subtitulo, marca) {
