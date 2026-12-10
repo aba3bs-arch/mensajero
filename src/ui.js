@@ -1,5 +1,6 @@
 import { animarAmconnected } from "./amconnected.js";
 import { el } from "./dom.js";
+import { enlaceApk } from "./instalar.js";
 
 export function marca(linea) {
   const anim = animarAmconnected({ clase: "en-marca" });
@@ -42,6 +43,8 @@ export function pestanas(empleado, activa, onSalir) {
       }),
     );
   }
+  const descarga = enlaceApk("descargar-apk");
+  if (descarga) botones.push(descarga);
   botones.push(
     el("button", {
       type: "button",
@@ -75,6 +78,7 @@ export function cabeceraChat(titulo, subtitulo, marca) {
         text: "←",
       }),
       el("div", { class: "titulos" }, [el("h1", { text: titulo }), el("p", { text: subtitulo })]),
+      enlaceApk("descargar-apk"),
     ]),
   ]);
 }

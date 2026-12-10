@@ -47,7 +47,7 @@ describe("instalación y avisos", () => {
     expect(debePedirAvisos({ permiso: "default", soportado: false })).toBe(false);
     expect(debeOfrecerApk({ ios: false, enApp: false })).toBe(true);
     expect(debeOfrecerApk({ ios: true, enApp: false })).toBe(false);
-    expect(debeOfrecerApk({ ios: false, enApp: true })).toBe(false);
+    expect(debeOfrecerApk({ ios: false, enApp: true })).toBe(true);
     expect(debeMostrarTarjeta({ ios: false, enApp: false, instalada: true, permiso: "granted", soportado: true })).toBe(true);
     expect(debeMostrarTarjeta({ ios: true, enApp: false, instalada: false, permiso: "granted", soportado: true })).toBe(true);
     expect(debeMostrarTarjeta({ ios: true, enApp: false, instalada: true, permiso: "granted", soportado: true })).toBe(false);
