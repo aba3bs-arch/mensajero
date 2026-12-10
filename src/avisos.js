@@ -31,8 +31,8 @@ export async function mostrarAviso(titulo, cuerpo, clave) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   const opciones = {
     body: cuerpo,
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
     tag: "3b-mensajes",
     renotify: true,
     lang: "es",

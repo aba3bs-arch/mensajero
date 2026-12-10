@@ -2,6 +2,15 @@ import { debeMostrarTarjeta, debeOfrecerApk, debePedirAvisos } from "../shared/a
 import { el } from "./dom.js";
 import { prepararSonido } from "./sonido.js";
 
+export function planInstalacion({ instalada, ios, android, prompt }) {
+  if (instalada) return null;
+  if (prompt) return "prompt";
+  if (ios) return "ios";
+  if (android) return "android";
+  return null;
+}
+
+
 let promptEvent = null;
 const oyentes = new Set();
 

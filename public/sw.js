@@ -6,7 +6,13 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-self.addEventListener("fetch", () => {});
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  const destino = new URL(event.request.url);
+  if (destino.origin !== self.location.origin) return;
+  if (destino.pathname.startsWith("/api/")) return;
+  event.respondWith(fetch(event.request));
+});
 
 function destinoSeguro(valor) {
   if (valor === "/#/chats") return valor;
