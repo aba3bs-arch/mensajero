@@ -41,6 +41,16 @@ export async function pedirInstalacion() {
   return eleccion?.outcome === "accepted";
 }
 
+export function enlaceApk(clase) {
+  if (esIos()) return null;
+  return el("a", {
+    class: clase,
+    href: "/3b-mensajeria.apk",
+    text: clase === "boton-instalar" ? "Descargar para Android" : "Descargar",
+    title: "Descargar la app para Android",
+  });
+}
+
 function esIos() {
   const ua = navigator.userAgent || "";
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -65,16 +75,12 @@ export function tarjetaInstalar() {
   const texto = el("p");
   const pasos = el("ol", { class: "pasos" });
   const acciones = el("div", { class: "instalar-acciones" });
-  const descarga = el("a", {
-    class: "boton-instalar",
-    href: "/3b-mensajeria.apk",
-    download: "3B-mensajeria.apk",
-    text: "Descargar para Android",
-  });
+  const descarga = enlaceApk("boton-instalar");
   const instalarBtn = el("button", { type: "button", class: "boton-aviso", text: "Instalar" });
   const avisosBtn = el("button", { type: "button", class: "boton-aviso", text: "Activar sonido" });
   const nota = el("p", { class: "instalar-nota" });
-  acciones.append(descarga, instalarBtn, avisosBtn);
+  if (descarga) acciones.append(descarga);
+  acciones.append(instalarBtn, avisosBtn);
   root.append(titulo, texto, pasos, acciones, nota);
 
   const media = window.matchMedia("(display-mode: standalone)");
@@ -118,10 +124,10 @@ export function tarjetaInstalar() {
     }
     root.hidden = false;
     pasos.replaceChildren();
-    descarga.hidden = !ofrecer;
+    if (descarga) descarga.hidden = !ofrecer;
     instalarBtn.hidden = !hayPromptInstalacion() || enAplicacion;
     avisosBtn.hidden = !pedir;
-    acciones.hidden = descarga.hidden && instalarBtn.hidden && avisosBtn.hidden;
+    acciones.hidden = (!descarga || descarga.hidden) && instalarBtn.hidden && avisosBtn.hidden;
     nota.textContent = "";
 
     if (ofrecer) {
