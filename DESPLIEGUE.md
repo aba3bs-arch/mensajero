@@ -47,7 +47,7 @@ La clave `service_role` no lleva prefijo `VITE_`. Ese prefijo se publica en el s
 
 ## 4. Primer encargado
 
-Abre https://am-msj.netlify.app. Si la base está vacía, la app pide nombre, PIN y la clave de instalación (`SETUP_SECRET`). Ese usuario queda como administrador.
+Abre https://am-msj.netlify.app. Si la base está vacía, la app pide nombre, puesto y PIN. Ese usuario queda como administrador. `SETUP_SECRET` se queda en Netlify y no se teclea.
 
 Después, en **Personal**, da de alta al resto. Un PIN nuevo se guarda en Supabase: no se pierde al reiniciar el sitio.
 

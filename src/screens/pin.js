@@ -15,7 +15,7 @@ export function pantallaPin({ onEntra }) {
   let ocupado = false;
   let modo = "cargando";
   let error = "";
-  const alta = { nombre: "", puesto: "Encargado", pin: "", clave: "" };
+  const alta = { nombre: "", puesto: "Encargado", pin: "" };
 
   function pintar() {
     root.replaceChildren();
@@ -108,18 +108,10 @@ export function pantallaPin({ onEntra }) {
       required: true,
       value: alta.pin,
     });
-    const clave = el("input", {
-      name: "clave",
-      type: "password",
-      autocomplete: "off",
-      required: true,
-      value: alta.clave,
-    });
     for (const [input, key] of [
       [nombre, "nombre"],
       [puesto, "puesto"],
       [pin, "pin"],
-      [clave, "clave"],
     ]) {
       input.addEventListener("input", () => {
         alta[key] = input.value;
@@ -128,11 +120,10 @@ export function pantallaPin({ onEntra }) {
     const form = el("form", { class: "alta" }, [
       error ? el("p", { class: "error", role: "alert", text: error }) : null,
       el("h2", { text: "Primer encargado" }),
-      el("p", { class: "ayuda", text: "Solo se muestra mientras no hay empleados. La clave es SETUP_SECRET." }),
+      el("p", { class: "ayuda", text: "Solo se muestra mientras no hay empleados." }),
       etiqueta("Nombre", nombre),
       etiqueta("Puesto", puesto),
       etiqueta("PIN de 4 dígitos", pin),
-      etiqueta("Clave de instalación", clave),
       el("button", { type: "submit", class: "primario", disabled: ocupado, text: ocupado ? "Creando…" : "Crear acceso" }),
     ]);
     form.addEventListener("submit", async (event) => {
@@ -140,7 +131,6 @@ export function pantallaPin({ onEntra }) {
       alta.nombre = nombre.value;
       alta.puesto = puesto.value;
       alta.pin = pin.value;
-      alta.clave = clave.value;
       const formato = validarPin(pin.value);
       if (!nombre.value.trim()) return fallar("Escribe el nombre.");
       if (formato) return fallar(formato);
@@ -152,7 +142,6 @@ export function pantallaPin({ onEntra }) {
           nombre: alta.nombre.trim(),
           puesto: alta.puesto.trim(),
           pin: alta.pin.trim(),
-          clave: alta.clave,
         });
         modo = "pin";
         buffer = alta.pin.trim();
