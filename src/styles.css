@@ -300,11 +300,17 @@ button:focus-visible, input:focus-visible {
   place-items: center;
   min-width: 52px;
   min-height: 48px;
+  padding: 0 8px;
   border-radius: 12px;
   background: #f4f1ea;
   color: var(--azul);
   font-size: 13px;
   font-weight: 700;
+}
+
+.adjuntar.camara {
+  background: var(--rojo);
+  color: #fff;
 }
 
 .adjuntar input {
