@@ -1,13 +1,17 @@
+import { animarAmconnected } from "./amconnected.js";
 import { el } from "./dom.js";
 
 export function marca(linea) {
-  return el("div", { class: "marca" }, [
+  const anim = animarAmconnected({ clase: "en-marca" });
+  const node = el("div", { class: "marca" }, [
     el("img", { src: "/logo_3b.png", alt: "Las 3B", class: "logo" }),
     el("div", { class: "titulos" }, [
       el("h1", { text: "3B Mensajería" }),
       el("p", { text: linea }),
     ]),
+    anim.node,
   ]);
+  return { node, detener: () => anim.detener() };
 }
 
 export function pestanas(empleado, activa, onSalir) {

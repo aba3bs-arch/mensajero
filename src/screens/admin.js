@@ -6,8 +6,9 @@ import { marca, pestanas } from "../ui.js";
 export function pantallaAdmin({ empleado, onSalir, onFicha }) {
   const cuerpo = el("div", { class: "admin" });
   const nota = el("p", { class: "nota" });
+  const brand = marca(empleado.nombre);
   const root = el("section", { class: "shell" }, [
-    el("header", { class: "top" }, [marca(empleado.nombre), pestanas(empleado, "personal", onSalir)]),
+    el("header", { class: "top" }, [brand.node, pestanas(empleado, "personal", onSalir)]),
     nota,
     cuerpo,
   ]);
@@ -193,6 +194,7 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
     node: root,
     destroy() {
       cancelado = true;
+      brand.detener();
     },
   };
 }
