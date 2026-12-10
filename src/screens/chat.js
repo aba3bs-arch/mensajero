@@ -9,7 +9,7 @@ import {
   urlFoto,
 } from "../api.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
-import { formatHora } from "../../shared/hora.js";
+import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
 import { prepararFoto } from "../foto.js";
 import { el } from "../dom.js";
 import { animarAmconnected } from "../amconnected.js";
@@ -74,7 +74,11 @@ export function pantallaChat({ empleado, clave }) {
         }),
       );
     }
-    for (const msg of mensajes) hilo.append(await burbuja(msg));
+    const lineas = lineasDeFecha(mensajes.map((msg) => msg.creado_at));
+    for (let i = 0; i < mensajes.length; i += 1) {
+      if (lineas[i].nueva) hilo.append(el("p", { class: "separador-dia", text: lineas[i].dia }));
+      hilo.append(await burbuja(mensajes[i]));
+    }
     if (!mensajes.length) {
       hilo.append(
         el("p", {
@@ -102,7 +106,7 @@ export function pantallaChat({ empleado, clave }) {
     if (!propio && clave === "general") {
       cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
     }
-    cuerpo.push(el("time", { text: formatHora(msg.creado_at) }));
+    cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
     if (empleado.admin) {
       cuerpo.push(
         el("button", {

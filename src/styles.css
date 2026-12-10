@@ -250,6 +250,19 @@ button:focus-visible, input:focus-visible {
 .quien { display: block; font-size: 12px; font-weight: 700; margin-bottom: 2px; }
 .texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.4; }
 .burbuja time, .caduca { display: block; margin-top: 4px; font-size: 11px; opacity: 0.75; text-align: right; }
+
+.separador-dia {
+  align-self: center;
+  margin: 6px 0 2px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(255, 249, 196, 0.95);
+  color: #5c564c;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 1px 1px rgba(28, 20, 15, 0.12);
+}
 .burbuja img { display: block; width: 100%; max-height: 220px; object-fit: cover; border-radius: 10px; margin-bottom: 4px; }
 
 .borrar, .mas, .secundario, .peligro, .primario, .enviar, .tecla {
