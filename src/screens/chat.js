@@ -33,6 +33,8 @@ export function pantallaChat({ empleado, clave }) {
   const camara = el("input", opcionesFoto(true));
   const archivo = el("input", opcionesFoto(false));
   const fotoNombre = el("span", { class: "foto-nombre" });
+  const previa = el("img", { class: "foto-previa", alt: "Foto por enviar" });
+  previa.hidden = true;
   const enviar = el("button", { type: "submit", class: "enviar", text: "➤", title: "Enviar" });
   const form = el("form", { class: "composer" }, [
     el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h" }, [
@@ -43,7 +45,7 @@ export function pantallaChat({ empleado, clave }) {
       el("span", { text: "Foto" }),
       archivo,
     ]),
-    el("div", { class: "caja" }, [texto, fotoNombre]),
+    el("div", { class: "caja" }, [texto, fotoNombre, previa]),
     enviar,
   ]);
   const cabecera = el("div", { class: "cabecera-slot" });
@@ -181,26 +183,34 @@ export function pantallaChat({ empleado, clave }) {
     hilo.scrollTop = hilo.scrollHeight - altura;
   }
 
-  async function usarArchivo(input) {
-    foto = null;
-    fotoNombre.textContent = "";
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      foto = await prepararFoto(file);
-      fotoNombre.textContent = "Foto lista · se borra en 24 h";
-      nota.textContent = "";
-    } catch (error) {
-      input.value = "";
-      nota.textContent = error.message;
-    }
+  let previaUrl = "";
+  let leyendo = false;
+  let ultimaFoto = "";
+
+  function limpiarPrevia() {
+    if (previaUrl) URL.revokeObjectURL(previaUrl);
+    previaUrl = "";
+    previa.hidden = true;
+    previa.removeAttribute("src");
   }
 
-  camara.addEventListener("change", () => usarArchivo(camara));
-  archivo.addEventListener("change", () => usarArchivo(archivo));
+  function mostrarPrevia(file) {
+    limpiarPrevia();
+    previaUrl = URL.createObjectURL(file);
+    previa.src = previaUrl;
+    previa.hidden = false;
+  }
 
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
+  async function archivoListo(input) {
+    let file = input.files?.[0];
+    for (let i = 0; file && file.size === 0 && i < 5; i += 1) {
+      await new Promise((resolver) => window.setTimeout(resolver, 200));
+      file = input.files?.[0];
+    }
+    return file;
+  }
+
+  async function enviarActual() {
     if (ocupado) return;
     const caption = texto.value.trim();
     if (!caption && !foto) {
@@ -211,9 +221,11 @@ export function pantallaChat({ empleado, clave }) {
       nota.textContent = "El mensaje es demasiado largo.";
       return;
     }
+    const eraFoto = Boolean(foto);
     ocupado = true;
     enviar.disabled = true;
     nota.textContent = "";
+    fotoNombre.textContent = foto ? "Subiendo foto…" : "";
     try {
       const msg = foto
         ? await enviarFoto(empleado.id, clave, foto, caption)
@@ -222,15 +234,67 @@ export function pantallaChat({ empleado, clave }) {
       camara.value = "";
       archivo.value = "";
       foto = null;
+      ultimaFoto = "";
       fotoNombre.textContent = "";
+      limpiarPrevia();
       agregar(msg);
     } catch (error) {
       nota.textContent = error.message;
+      if (foto) fotoNombre.textContent = "No se subió. Toca enviar para reintentar.";
     } finally {
       ocupado = false;
       enviar.disabled = false;
-      texto.focus();
+      if (!eraFoto) texto.focus();
     }
+  }
+
+  async function usarArchivo(input, { enviar = false } = {}) {
+    if (leyendo || ocupado) return;
+    leyendo = true;
+    try {
+      await leerArchivo(input, enviar);
+    } finally {
+      leyendo = false;
+    }
+  }
+
+  async function leerArchivo(input, enviar) {
+    const file = await archivoListo(input);
+    if (!file) return;
+    const marcaArchivo = `${file.name}:${file.size}:${file.lastModified}`;
+    if (marcaArchivo === ultimaFoto && foto) {
+      if (enviar) await enviarActual();
+      return;
+    }
+    foto = null;
+    ultimaFoto = marcaArchivo;
+    fotoNombre.textContent = "Preparando foto…";
+    nota.textContent = "";
+    try {
+      foto = await prepararFoto(file);
+      mostrarPrevia(foto);
+      fotoNombre.textContent = enviar ? "Subiendo foto…" : "Foto lista · se borra en 24 h";
+      if (enviar) await enviarActual();
+    } catch (error) {
+      input.value = "";
+      ultimaFoto = "";
+      foto = null;
+      limpiarPrevia();
+      fotoNombre.textContent = "";
+      nota.textContent = error.message;
+    }
+  }
+
+  const alVolver = () => {
+    if (document.visibilityState === "visible" && camara.files?.[0]) usarArchivo(camara, { enviar: true });
+  };
+  document.addEventListener("visibilitychange", alVolver);
+  camara.addEventListener("change", () => usarArchivo(camara, { enviar: true }));
+  archivo.addEventListener("change", () => usarArchivo(archivo));
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    enviarActual();
   });
 
   const dejar = escucharMensajes(agregar, (viejo) => {
@@ -248,6 +312,8 @@ export function pantallaChat({ empleado, clave }) {
     node: root,
     destroy() {
       cancelado = true;
+      document.removeEventListener("visibilitychange", alVolver);
+      limpiarPrevia();
       marca.detener();
       dejar();
     },

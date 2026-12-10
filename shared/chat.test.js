@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claveChatValida, perteneceAlChat, vistaPrevia } from "./chat.js";
+import { claveChatValida, expiraFotoIso, perteneceAlChat, vistaPrevia } from "./chat.js";
 
 const YO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTRO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -28,6 +28,15 @@ describe("perteneceAlChat", () => {
     expect(claveChatValida(YO)).toBe(true);
     expect(claveChatValida("Andrés")).toBe(false);
     expect(perteneceAlChat({ destinatario_id: null }, YO, "Andrés")).toBe(false);
+  });
+});
+
+describe("expiraFotoIso", () => {
+  it("queda debajo de 24 horas para que Supabase acepte la foto", () => {
+    const ahora = Date.parse("2026-12-10T20:00:00.000Z");
+    const expira = Date.parse(expiraFotoIso(ahora));
+    expect(expira - ahora).toBe(23 * 60 * 60 * 1000);
+    expect(expira).toBeLessThan(ahora + 24 * 60 * 60 * 1000);
   });
 });
 
