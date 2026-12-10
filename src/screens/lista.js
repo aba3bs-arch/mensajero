@@ -7,8 +7,9 @@ import { marca, pestanas } from "../ui.js";
 export function pantallaLista({ empleado, onSalir }) {
   const lista = el("div", { class: "lista" });
   const nota = el("p", { class: "nota" });
+  const brand = marca(empleado.nombre);
   const root = el("section", { class: "shell" }, [
-    el("header", { class: "top" }, [marca(empleado.nombre), pestanas(empleado, "chats", onSalir)]),
+    el("header", { class: "top" }, [brand.node, pestanas(empleado, "chats", onSalir)]),
     nota,
     lista,
   ]);
@@ -81,6 +82,7 @@ export function pantallaLista({ empleado, onSalir }) {
     node: root,
     destroy() {
       cancelado = true;
+      brand.detener();
       window.clearTimeout(timer);
       dejar();
     },

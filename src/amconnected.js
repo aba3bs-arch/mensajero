@@ -7,8 +7,11 @@ export function textoVisible(palabra, indice) {
   return palabra.slice(0, tope);
 }
 
-export function animarAmconnected({ pasoMs = 110 } = {}) {
-  const nodo = el("p", { class: "amconnected escribiendo", "aria-label": PALABRA_AMCONNECTED });
+export function animarAmconnected({ pasoMs = 110, clase = "" } = {}) {
+  const nodo = el("p", {
+    class: clase ? `amconnected escribiendo ${clase}` : "amconnected escribiendo",
+    "aria-label": PALABRA_AMCONNECTED,
+  });
   const reducido =
     typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let indice = reducido ? PALABRA_AMCONNECTED.length : 0;
