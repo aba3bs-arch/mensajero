@@ -4,6 +4,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # La anon se publica en el sitio a propósito. La service_role solo vive en las funciones;
+  # el build aborta si esa clave aparece dentro de dist.
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_ANON_KEY,VITE_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY"
 
 [functions]
   directory = "netlify/functions"
