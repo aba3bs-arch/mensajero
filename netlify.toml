@@ -37,3 +37,8 @@
     Referrer-Policy = "no-referrer"
     Permissions-Policy = "camera=(self), microphone=()"
     X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

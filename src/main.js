@@ -4,6 +4,7 @@ import { pantallaAdmin } from "./screens/admin.js";
 import { pantallaChat } from "./screens/chat.js";
 import { pantallaLista } from "./screens/lista.js";
 import { entrarConPin, pantallaPin } from "./screens/pin.js";
+import { montarInstalacion } from "./instalar.js";
 import "./styles.css";
 
 const app = document.querySelector("#app");
@@ -55,6 +56,7 @@ function pintar() {
   }
 
   app.replaceChildren(vista.node);
+  montarInstalacion(app);
 }
 
 async function onEntra(pin) {

@@ -454,3 +454,15 @@ button:focus-visible, input:focus-visible {
 .resumen-personal p { margin: 4px 0 0; color: #5c564c; }
 
 .admin { padding-bottom: 24px; }
+
+.instalar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: #fff8e8;
+  border-top: 3px solid var(--oro);
+}
+
+.instalar p { margin: 0; font-size: 14px; line-height: 1.35; }

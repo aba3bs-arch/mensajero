@@ -51,7 +51,16 @@ Abre https://am-msj.netlify.app. Si la base está vacía, la app pide nombre, pu
 
 Después, en **Personal**, da de alta al resto. Un PIN nuevo se guarda en Supabase: no se pierde al reiniciar el sitio.
 
-## 5. La clave vieja
+## 5. En el teléfono
+
+Se instala desde el sitio, en Android con Chrome y en el iPhone con Safari.
+
+- Android, en Chrome: abre https://am-msj.netlify.app y toca **Instalar**. Si ese botón no sale, abre el menú ⋮ y elige **Instalar app**.
+- iPhone, en Safari: toca **Compartir** y luego **Agregar a inicio**.
+
+Queda un ícono en la pantalla de inicio y se abre sin la barra del navegador. El PIN es el mismo.
+
+## 6. La clave vieja
 
 La app de Streamlit tenía otra clave anon, de otro proyecto, dentro del código. Sigue en el historial de Git de este repositorio. Esa clave se retira en ese proyecto viejo. La de pos3b se deja como está y se copia a Netlify.
 
