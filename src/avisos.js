@@ -12,6 +12,21 @@ export async function ponerBadge(total) {
   }
 }
 
+export function avisarSolicitud({ titulo, cuerpo, visible }) {
+  const puente = typeof window !== "undefined" ? window.App3B : null;
+  if (puente?.avisarNip) {
+    try {
+      puente.avisarNip(String(titulo || ""), String(cuerpo || ""));
+      if (visible) tocarAviso();
+      return;
+    } catch {
+      /* Sigue el aviso del navegador. */
+    }
+  }
+  tocarAviso();
+  mostrarAviso(titulo, cuerpo, "admin");
+}
+
 export function avisarLlegada({ titulo, cuerpo, total, clave, visible }) {
   const destino = destinoAviso(clave);
   const puente = typeof window !== "undefined" ? window.App3B : null;

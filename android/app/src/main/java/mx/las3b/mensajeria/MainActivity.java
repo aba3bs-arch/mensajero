@@ -5,6 +5,8 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.content.SharedPreferences;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
@@ -35,6 +37,12 @@ public class MainActivity extends Activity {
     Uri fotoUri;
     boolean capturaPendiente;
     PermissionRequest audioPendiente;
+    boolean avisoMicrofonoPendiente;
+    boolean abrirAjustesMicrofono;
+    boolean pedidoPermisos;
+    boolean enLlamada;
+    boolean altavozPrevio;
+    int modoAudio = AudioManager.MODE_NORMAL;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,7 +101,11 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         reanudarWeb();
+        Avisos.quitarLlamada(this);
         if (web != null) web.evaluateJavascript("window.__appEnFondo=false", null);
+        if (avisoMicrofonoPendiente && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            avisarMicrofono(true);
+        }
     }
 
     @Override
@@ -131,9 +143,16 @@ public class MainActivity extends Activity {
     }
 
     void pedirAvisos() {
+        java.util.ArrayList<String> faltan = new java.util.ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, PERMISO_AVISO);
+            faltan.add(Manifest.permission.POST_NOTIFICATIONS);
         }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            faltan.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (faltan.isEmpty() || pedidoPermisos) return;
+        pedidoPermisos = true;
+        requestPermissions(faltan.toArray(new String[0]), PERMISO_AVISO);
     }
 
     void abrirSelector() {
@@ -165,35 +184,94 @@ public class MainActivity extends Activity {
             capturaPendiente = false;
             abrirSelector();
         }
-        if (requestCode == PERMISO_MIC && audioPendiente != null) {
+        if (requestCode != PERMISO_MIC && requestCode != PERMISO_AVISO) return;
+        pedidoPermisos = false;
+        boolean microfono = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        if (audioPendiente != null) {
             PermissionRequest pedido = audioPendiente;
             audioPendiente = null;
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                pedido.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-            } else {
-                pedido.deny();
+            if (microfono) pedido.grant(pedido.getResources());
+            else pedido.deny();
+        }
+        if (avisoMicrofonoPendiente) {
+            if (!microfono && abrirAjustesMicrofono && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                abrirAjustesDeLaApp();
             }
+            avisarMicrofono(microfono);
         }
     }
 
     void concederMicrofono(PermissionRequest request) {
         Uri origen = request.getOrigin();
         String host = origen == null ? "" : origen.getHost();
+        String pagina = "";
+        if (web != null && web.getUrl() != null) pagina = Uri.parse(web.getUrl()).getHost();
+        boolean nuestro = "am-msj.netlify.app".equals(host) || "am-msj.netlify.app".equals(pagina == null ? "" : pagina);
         boolean pideAudio = false;
         for (String recurso : request.getResources()) {
             if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(recurso)) pideAudio = true;
         }
-        if (!"am-msj.netlify.app".equals(host) || !pideAudio) {
+        if (!nuestro || !pideAudio) {
             request.deny();
             return;
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            if (audioPendiente != null) audioPendiente.deny();
             audioPendiente = request;
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMISO_MIC);
+            pedirMicrofono(false);
             return;
         }
-        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+        request.grant(request.getResources());
+    }
+
+    void pedirMicrofono(boolean ajustes) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            avisarMicrofono(true);
+            return;
+        }
+        avisoMicrofonoPendiente = true;
+        abrirAjustesMicrofono = ajustes;
+        SharedPreferences prefs = getSharedPreferences("3b", MODE_PRIVATE);
+        boolean yaPedido = prefs.getBoolean("mic_pedido", false);
+        if (yaPedido && ajustes && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            abrirAjustesDeLaApp();
+            avisarMicrofono(false);
+            return;
+        }
+        if (pedidoPermisos) return;
+        prefs.edit().putBoolean("mic_pedido", true).apply();
+        pedidoPermisos = true;
+        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMISO_MIC);
+    }
+
+    void avisarMicrofono(boolean ok) {
+        avisoMicrofonoPendiente = false;
+        if (web != null) web.evaluateJavascript("window.__microfonoListo&&window.__microfonoListo(" + ok + ")", null);
+    }
+
+    void abrirAjustesDeLaApp() {
+        try {
+            Intent ajustes = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            ajustes.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(ajustes);
+        } catch (RuntimeException ignorado) {
+            /* El celular no abrió los ajustes. */
+        }
+    }
+
+    void modoLlamada(boolean activa) {
+        if (activa == enLlamada) return;
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audio == null) return;
+        if (activa) {
+            modoAudio = audio.getMode();
+            altavozPrevio = audio.isSpeakerphoneOn();
+            audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            audio.setSpeakerphoneOn(true);
+        } else {
+            audio.setSpeakerphoneOn(altavozPrevio);
+            audio.setMode(modoAudio);
+        }
+        enLlamada = activa;
     }
 
     @Override
@@ -210,7 +288,7 @@ public class MainActivity extends Activity {
     }
 
     static String urlSegura(String destino) {
-        if ("/#/chats".equals(destino) || (destino != null && destino.matches("/#/chat/[A-Za-z0-9\\-]+"))) {
+        if ("/#/chats".equals(destino) || "/#/admin".equals(destino) || (destino != null && destino.matches("/#/chat/[A-Za-z0-9\\-]+"))) {
             return ORIGEN + "/" + destino.substring(1);
         }
         return ORIGEN + "/";
@@ -259,6 +337,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void dejar() {
             runOnUiThread(() -> dejarEscucha());
+        }
+
+        @JavascriptInterface
+        public void prepararMicrofono(boolean ajustes) {
+            runOnUiThread(() -> pedirMicrofono(ajustes));
+        }
+
+        @JavascriptInterface
+        public void avisarNip(String titulo, String cuerpo) {
+            runOnUiThread(() -> Avisos.nip(MainActivity.this, titulo, cuerpo));
+        }
+
+        @JavascriptInterface
+        public void avisarLlamada(String nombre) {
+            runOnUiThread(() -> Avisos.llamada(MainActivity.this, nombre));
+        }
+
+        @JavascriptInterface
+        public void quitarLlamada() {
+            runOnUiThread(() -> Avisos.quitarLlamada(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void enLlamada(boolean activa) {
+            runOnUiThread(() -> modoLlamada(activa));
         }
     }
 }

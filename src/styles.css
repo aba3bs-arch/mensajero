@@ -593,6 +593,14 @@ a.boton-instalar[hidden] { display: none; }
 
 .aviso-nip { margin: 0 0 8px; font-weight: 700; }
 
+.nip-listo {
+  margin: 8px 0 16px;
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 8px;
+  text-align: center;
+}
+
 .solicitar-nip { width: 100%; margin-top: 8px; }
 
 .acciones-chat {

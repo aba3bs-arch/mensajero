@@ -1,5 +1,6 @@
 import { cerrarSesion, escucharMensajes, limpiarExpirados, miFicha, resumen, supabase, supabaseConfigurado } from "./api.js";
 import { claveDelMensaje, debeMantenerEscucha, debeSonar, mensajeEsParaMi, pantallaVisible, resumenAviso, tituloConBadge } from "../shared/avisos.js";
+import { debeAvisarLlamada } from "../shared/llamada.js";
 import { claveChatValida } from "../shared/chat.js";
 import { avisarLlegada, ponerBadge } from "./avisos.js";
 import { enApp, guardarInstalacion } from "./instalar.js";
@@ -12,6 +13,7 @@ import { pantallaChat } from "./screens/chat.js";
 import { pantallaLista } from "./screens/lista.js";
 import { panelLlamada } from "./screens/panel-llamada.js";
 import { entrarConPin, pantallaPin } from "./screens/pin.js";
+import { vigilarSolicitudes } from "./solicitudes.js";
 import "./styles.css";
 
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -25,6 +27,7 @@ let empleado = null;
 let vista = null;
 let vigilando = false;
 let dejarAvisos = () => {};
+let dejarSolicitudes = () => {};
 let llamadas = null;
 let timbre = "";
 const panel = panelLlamada({
@@ -94,9 +97,33 @@ function asegurarLlamadas() {
     nombre: empleado.nombre,
     alCambiar(estado) {
       panel.mostrar(estado);
-      if (estado.fase === "entrante" && estado.sala !== timbre) {
+      const puente = window.App3B;
+      try {
+        puente?.enLlamada?.(estado.fase === "activa");
+      } catch {
+        /* Este celular no cambia el altavoz. */
+      }
+      const avisar = debeAvisarLlamada({
+        fase: estado.fase,
+        visible: document.visibilityState === "visible",
+        appEnFondo: Boolean(window.__appEnFondo),
+      });
+      if (avisar && puente?.avisarLlamada) {
+        try {
+          puente.avisarLlamada(estado.nombre || "Empleado");
+        } catch {
+          /* Sigue el timbre de la app. */
+        }
+      } else if (estado.fase === "entrante" && estado.sala !== timbre) {
         timbre = estado.sala;
         tocarAviso(archivoElegido() || "/aviso.wav");
+      }
+      if (!avisar) {
+        try {
+          puente?.quitarLlamada?.();
+        } catch {
+          /* Sin aviso de llamada. */
+        }
       }
       if (estado.fase !== "entrante") timbre = "";
     },
@@ -120,6 +147,8 @@ async function onEntra(pin) {
   empleado = await entrarConPin(pin);
   vigilar();
   vigilarAvisos();
+  dejarSolicitudes();
+  dejarSolicitudes = vigilarSolicitudes(empleado);
   asegurarLlamadas();
   sincronizarEscucha();
   if (location.hash !== "#/chats") location.hash = "#/chats";
@@ -128,6 +157,8 @@ async function onEntra(pin) {
 
 async function onSalir() {
   dejarAvisos();
+  dejarSolicitudes();
+  dejarSolicitudes = () => {};
   llamadas?.cerrar();
   llamadas = null;
   panel.mostrar({ fase: "idle" });
@@ -247,6 +278,7 @@ async function arrancar() {
       } else {
         vigilar();
         vigilarAvisos();
+        dejarSolicitudes = vigilarSolicitudes(empleado);
         asegurarLlamadas();
         sincronizarEscucha();
         limpiarExpirados();

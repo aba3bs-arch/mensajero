@@ -1,4 +1,5 @@
 import { AUDIO_SEGUNDOS } from "../shared/ajustes.js";
+import { prepararMicrofono } from "./microfono.js";
 
 function mimeGrabacion() {
   if (typeof MediaRecorder === "undefined") return "";
@@ -23,6 +24,7 @@ export function crearGrabacion({ alTiempo, maxSegundos = AUDIO_SEGUNDOS } = {}) 
 
   return {
     async empezar() {
+      await prepararMicrofono({ abrirAjustes: true });
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este celular no puede grabar audio.");
       stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       const mime = mimeGrabacion();

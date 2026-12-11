@@ -1,4 +1,5 @@
-import { reducirLlamada, salaLlamadaValida } from "../shared/llamada.js";
+import { errorMicrofono, reducirLlamada, salaLlamadaValida } from "../shared/llamada.js";
+import { prepararMicrofono } from "./microfono.js";
 
 const STUN = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
 
@@ -31,7 +32,9 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
   let local = null;
   let pendientes = [];
   let timer = 0;
+  let reintento = 0;
   let silenciado = false;
+  let respondiendo = false;
 
   function publicar(texto = "", flujo = null) {
     alCambiar?.({
@@ -58,11 +61,14 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
   function recibirPersonal(payload) {
     if (!payload || payload.de === yo) return;
     if (!salaLlamadaValida(payload.sala)) return;
-    if (payload.tipo === "invitar" && fase === "idle") {
+    if (payload.tipo === "invitar") {
+      if (fase === "entrante" && payload.sala === salaId && payload.de === otro?.id) return;
+      if (fase !== "idle") return;
       otro = { id: payload.de, nombre: String(payload.nombre || "Empleado").slice(0, 80) };
       salaId = payload.sala;
       poner("entrar");
-      timer = window.setTimeout(() => rechazar(), 45000);
+      prepararMicrofono({ abrirAjustes: false }).catch(() => {});
+      timer = window.setTimeout(() => rechazar(), 60000);
       return;
     }
     if (payload.tipo === "acepto" && fase === "llamando" && payload.sala === salaId && payload.de === otro?.id) {
@@ -82,23 +88,53 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     if (envio !== entrada) window.setTimeout(() => supabase.removeChannel(envio), 1200);
   }
 
-  async function abrirMic() {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este celular no puede hacer llamadas.");
+  async function abrirMic(abrirAjustes = true) {
     if (local) return;
-    local = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    await prepararMicrofono({ abrirAjustes });
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este celular no puede hacer llamadas.");
+    try {
+      local = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: false,
+      });
+    } catch (error) {
+      if (error?.name !== "OverconstrainedError" && error?.name !== "ConstraintNotSatisfiedError") {
+        throw new Error(errorMicrofono(error?.name));
+      }
+      try {
+        local = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } catch (segundo) {
+        throw new Error(errorMicrofono(segundo?.name));
+      }
+    }
+  }
+
+  function programarReintento() {
+    window.clearInterval(reintento);
+    reintento = window.setInterval(() => {
+      if (fase !== "llamando" || !otro) return;
+      enviarA(otro.id, { tipo: "invitar", de: yo, nombre, sala: salaId }).catch(() => {});
+    }, 3000);
   }
 
   async function invitar(destino) {
     if (fase !== "idle" || !destino?.id || destino.id === yo) return;
-    try {
-      await abrirMic();
-    } catch {
-      terminar("El micrófono está bloqueado.");
-      return;
-    }
     otro = { id: destino.id, nombre: destino.nombre || "Empleado" };
     salaId = crypto.randomUUID();
     poner("invitar");
+    publicar("Conectando el micrófono…");
+    try {
+      await abrirMic(true);
+    } catch (error) {
+      if (fase === "llamando") terminar(error.message || "El micrófono está bloqueado.");
+      return;
+    }
+    if (fase !== "llamando") {
+      local?.getTracks().forEach((track) => track.stop());
+      local = null;
+      return;
+    }
+    publicar("");
     try {
       await enviarA(destino.id, {
         tipo: "invitar",
@@ -106,23 +142,34 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
         nombre,
         sala: salaId,
       });
-      timer = window.setTimeout(() => terminar("No contestó"), 45000);
+      timer = window.setTimeout(() => terminar("No contestó"), 60000);
+      programarReintento();
     } catch {
       terminar("No se pudo llamar.");
     }
   }
 
   async function aceptar() {
-    if (fase !== "entrante" || !otro) return;
+    if (respondiendo || fase !== "entrante" || !otro) return;
+    respondiendo = true;
     window.clearTimeout(timer);
+    publicar("Conectando el micrófono…");
     try {
-      await abrirMic();
+      await abrirMic(true);
+      if (fase !== "entrante" || !otro) {
+        local?.getTracks().forEach((track) => track.stop());
+        local = null;
+        return;
+      }
       await unirSala();
       await prepararPeer(false);
       await enviarA(otro.id, { tipo: "acepto", de: yo, nombre, sala: salaId });
+      if (fase !== "entrante") return;
       poner("aceptar");
-    } catch {
-      terminar("No se pudo contestar.");
+    } catch (error) {
+      if (fase === "entrante") terminar(error.message || "No se pudo contestar.");
+    } finally {
+      respondiendo = false;
     }
   }
 
@@ -220,6 +267,8 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
 
   function terminar(texto) {
     window.clearTimeout(timer);
+    window.clearInterval(reintento);
+    respondiendo = false;
     local?.getTracks().forEach((track) => track.stop());
     local = null;
     pc?.close();

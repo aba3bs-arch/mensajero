@@ -250,14 +250,44 @@ export async function editarMensaje(id, mensaje) {
   return conSesion("/api/mensajes", { accion: "editar", id, mensaje });
 }
 
-export async function solicitarPin(nombre) {
+export async function solicitarPin(nombre, ticket) {
   return leer(
     await fetch("/api/solicitar-pin", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ nombre }),
+      body: JSON.stringify({ nombre, ticket }),
     }),
   );
+}
+
+export async function esperarPin(nombre, ticket) {
+  return leer(
+    await fetch("/api/solicitar-pin", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ accion: "esperar", nombre, ticket }),
+    }),
+  );
+}
+
+export function avisarCanalNip() {
+  if (!supabase) return;
+  const canal = supabase.channel("solicitudes-nip");
+  canal.subscribe((status) => {
+    if (status !== "SUBSCRIBED") return;
+    canal.send({ type: "broadcast", event: "nip", payload: { hay: true } }).finally(() => {
+      window.setTimeout(() => supabase.removeChannel(canal), 1200);
+    });
+  });
+}
+
+export function escucharSolicitudes(alLlegar) {
+  if (!supabase) return () => {};
+  const canal = supabase
+    .channel("solicitudes-nip")
+    .on("broadcast", { event: "nip" }, () => alLlegar())
+    .subscribe();
+  return () => supabase.removeChannel(canal);
 }
 
 export async function limpiarExpirados() {

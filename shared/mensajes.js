@@ -15,6 +15,25 @@ export function nombreSolicitud(nombre) {
   return limpio;
 }
 
+export function ticketSolicitud(ticket) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(ticket || ""));
+}
+
+export function claveSolicitud(solicitud) {
+  const nombre = nombreSolicitud(solicitud?.nombre);
+  const creado = String(solicitud?.creado_at || "");
+  if (!nombre || !creado) return "";
+  return `${nombre}\n${creado}`;
+}
+
+export function solicitudesSinVer(clavesVistas, actuales) {
+  const vistas = new Set(clavesVistas || []);
+  return (actuales || []).filter((item) => {
+    const clave = claveSolicitud(item);
+    return clave && !vistas.has(clave);
+  });
+}
+
 export function mensajeParaGuardar(texto, { voz = false } = {}) {
   const limpio = String(texto ?? "").trim();
   if (!limpio && voz) return "Nota de voz";

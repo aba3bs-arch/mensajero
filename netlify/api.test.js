@@ -40,6 +40,16 @@ describe("funciones de Netlify sin Supabase", () => {
     expect(JSON.parse(res.body).error).toMatch(/nombre/);
   });
 
+  it("exige el ticket del celular para poder entregarle el NIP", async () => {
+    const res = await solicitar({
+      httpMethod: "POST",
+      headers: {},
+      body: JSON.stringify({ nombre: "Ana López" }),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).error).toMatch(/celular/);
+  });
+
   it("no borra un mensaje sin sesión", async () => {
     const res = await mensajes({
       httpMethod: "POST",

@@ -142,5 +142,20 @@ public class EscuchaService extends Service {
 
         @JavascriptInterface
         public void pedirPermiso() {}
+
+        @JavascriptInterface
+        public void avisarNip(String titulo, String cuerpo) {
+            new Handler(Looper.getMainLooper()).post(() -> Avisos.nip(EscuchaService.this, titulo, cuerpo));
+        }
+
+        @JavascriptInterface
+        public void avisarLlamada(String nombre) {
+            new Handler(Looper.getMainLooper()).post(() -> Avisos.llamada(EscuchaService.this, nombre));
+        }
+
+        @JavascriptInterface
+        public void quitarLlamada() {
+            new Handler(Looper.getMainLooper()).post(() -> Avisos.quitarLlamada(EscuchaService.this));
+        }
     }
 }

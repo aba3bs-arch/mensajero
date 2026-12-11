@@ -1,4 +1,4 @@
-import { estado, entrar, primeraVez, solicitarPin } from "../api.js";
+import { avisarCanalNip, esperarPin, estado, entrar, primeraVez, solicitarPin } from "../api.js";
 import { nombreSolicitud } from "../../shared/mensajes.js";
 import { el } from "../dom.js";
 import { tarjetaInstalar } from "../instalar.js";
@@ -22,6 +22,9 @@ export function pantallaPin({ onEntra }) {
   const alta = { nombre: "", puesto: "Encargado", pin: "" };
   let pedido = "";
   let aviso = "";
+  let ticket = "";
+  let nipRecibido = "";
+  let esperaTimer = 0;
 
   function pintar() {
     root.replaceChildren();
@@ -61,6 +64,7 @@ export function pantallaPin({ onEntra }) {
     }
     if (modo === "alta") root.append(formularioAlta());
     else if (modo === "solicitud") root.append(formularioSolicitud());
+    else if (modo === "esperando" || modo === "nip") root.append(pantallaNip());
     else if (modo === "pin") root.append(teclado());
     root.append(instalar);
   }
@@ -131,7 +135,7 @@ export function pantallaPin({ onEntra }) {
       el("h2", { text: "Solicitar NIP" }),
       el("p", {
         class: "ayuda",
-        text: "El encargado lo ve en su panel y te lo dice. Puedes pedirlo las veces que quieras, también desde tu celular.",
+        text: "La solicitud llega a la app del encargado. Cuando te dé el NIP, aparece en este celular. Puedes pedirlo las veces que quieras.",
       }),
       etiqueta("Nombre", nombre),
       el("button", { type: "submit", class: "primario", disabled: ocupado, text: ocupado ? "Enviando…" : "Pedir NIP" }),
@@ -154,11 +158,17 @@ export function pantallaPin({ onEntra }) {
       error = "";
       pintar();
       try {
-        const respuesta = await solicitarPin(nombreSolicitud(pedido));
+        const nombre = nombreSolicitud(pedido);
+        ticket = nuevoTicket();
+        nipRecibido = "";
+        await solicitarPin(nombre, ticket);
+        guardarEspera({ nombre, ticket });
+        avisarCanalNip();
         ocupado = false;
-        pedido = "";
-        modo = "pin";
-        avisar(respuesta.mensaje || "Listo. Pide el NIP al encargado. Puedes solicitarlo otra vez cuando quieras.");
+        pedido = nombre;
+        modo = "esperando";
+        pintar();
+        vigilarNip();
       } catch (err) {
         ocupado = false;
         fallar(err.message);
@@ -231,6 +241,113 @@ export function pantallaPin({ onEntra }) {
     return form;
   }
 
+  function pantallaNip() {
+    if (modo === "nip" && nipRecibido) {
+      return el("div", { class: "alta" }, [
+        el("h2", { text: "Tu NIP llegó" }),
+        el("p", { class: "ayuda", text: "Ya puedes entrar. También puedes pedirlo otra vez cuando quieras." }),
+        el("p", { class: "nip-listo", text: nipRecibido }),
+        el("button", {
+          type: "button",
+          class: "primario",
+          disabled: ocupado,
+          text: ocupado ? "Entrando…" : "Entrar",
+          onclick: () => {
+            buffer = nipRecibido;
+            intentar();
+          },
+        }),
+      ]);
+    }
+    return el("div", { class: "alta" }, [
+      el("h2", { text: "Solicitud enviada" }),
+      el("p", {
+        class: "ayuda",
+        text: "Ya llegó a la app del encargado. Deja esta pantalla abierta: el NIP va a aparecer aquí.",
+      }),
+      el("p", { class: "nota", text: "Esperando el NIP…" }),
+      el("button", {
+        type: "button",
+        class: "secundario",
+        text: "Volver",
+        onclick: () => {
+          modo = "pin";
+          pintar();
+        },
+      }),
+    ]);
+  }
+
+  function nuevoTicket() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  function guardarEspera(valor) {
+    try {
+      sessionStorage.setItem("nip-espera", JSON.stringify(valor));
+    } catch {
+      /* El celular no guardó la espera. */
+    }
+  }
+
+  function leerEspera() {
+    try {
+      return JSON.parse(sessionStorage.getItem("nip-espera") || "null");
+    } catch {
+      return null;
+    }
+  }
+
+  function limpiarEspera() {
+    try {
+      sessionStorage.removeItem("nip-espera");
+    } catch {
+      /* Sin almacenamiento. */
+    }
+  }
+
+  function vigilarNip() {
+    if (esperaTimer || !ticket) return;
+    esperaTimer = window.setInterval(revisarNip, 3000);
+    revisarNip();
+  }
+
+  async function revisarNip() {
+    if (!ticket || nipRecibido) return;
+    try {
+      const respuesta = await esperarPin(pedido, ticket);
+      if (respuesta.estado !== "listo" || validarPin(respuesta.pin)) return;
+      nipRecibido = respuesta.pin;
+      window.clearInterval(esperaTimer);
+      esperaTimer = 0;
+      guardarEspera({ nombre: pedido, ticket, pin: nipRecibido });
+      modo = "nip";
+      ocupado = false;
+      pintar();
+    } catch {
+      /* Sigue esperando hasta que el encargado lo dé. */
+    }
+  }
+
+  function restaurarEspera() {
+    const guardada = leerEspera();
+    if (!guardada?.ticket || !nombreSolicitud(guardada.nombre)) return;
+    pedido = nombreSolicitud(guardada.nombre);
+    ticket = guardada.ticket;
+    if (guardada.pin && !validarPin(guardada.pin)) {
+      nipRecibido = guardada.pin;
+      modo = "nip";
+      return;
+    }
+    modo = "esperando";
+    vigilarNip();
+  }
+
   function etiqueta(texto, campo) {
     return el("label", { class: "campo" }, [el("span", { text: texto }), campo]);
   }
@@ -270,6 +387,8 @@ export function pantallaPin({ onEntra }) {
     pintar();
     try {
       await onEntra(pin);
+      limpiarEspera();
+      window.clearInterval(esperaTimer);
     } catch (err) {
       buffer = "";
       ocupado = false;
@@ -285,7 +404,10 @@ export function pantallaPin({ onEntra }) {
         error = data.error;
       } else if (!data.configurado) modo = "sin-config";
       else if (!data.hayEmpleados) modo = "alta";
-      else modo = "pin";
+      else {
+        modo = "pin";
+        restaurarEspera();
+      }
       pintar();
     })
     .catch(() => {
@@ -296,6 +418,7 @@ export function pantallaPin({ onEntra }) {
   return {
     node: root,
     destroy() {
+      window.clearInterval(esperaTimer);
       instalar.limpiar?.();
     },
   };
