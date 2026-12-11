@@ -72,6 +72,15 @@ export function claveDelMensaje(msg, yo) {
   return msg.remitente_id === yo ? String(msg.destinatario_id || "") : String(msg.remitente_id || "");
 }
 
+export function pantallaVisible({ visibilityState, appEnFondo }) {
+  if (appEnFondo) return false;
+  return visibilityState === "visible";
+}
+
+export function debeMantenerEscucha({ enApp, conSesion }) {
+  return Boolean(enApp && conSesion);
+}
+
 export function debeSonar({ visible, hash, clave }) {
   if (clave && visible && hash === `#/chat/${clave}`) return false;
   return true;

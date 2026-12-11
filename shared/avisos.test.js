@@ -4,7 +4,9 @@ import {
   debeMostrarTarjeta,
   debeOfrecerApk,
   debePedirAvisos,
+  debeMantenerEscucha,
   debeSonar,
+  pantallaVisible,
   destinoAviso,
   mensajeEsParaMi,
   modoInstalacion,
@@ -55,6 +57,12 @@ describe("instalación y avisos", () => {
     expect(debeSonar({ visible: true, hash: "#/chat/general", clave: "general" })).toBe(false);
     expect(debeSonar({ visible: false, hash: "#/chat/general", clave: "general" })).toBe(true);
     expect(debeSonar({ visible: true, hash: "#/chats", clave: "general" })).toBe(true);
+    expect(pantallaVisible({ visibilityState: "visible", appEnFondo: false })).toBe(true);
+    expect(pantallaVisible({ visibilityState: "visible", appEnFondo: true })).toBe(false);
+    expect(pantallaVisible({ visibilityState: "hidden", appEnFondo: false })).toBe(false);
+    expect(debeMantenerEscucha({ enApp: true, conSesion: true })).toBe(true);
+    expect(debeMantenerEscucha({ enApp: true, conSesion: false })).toBe(false);
+    expect(debeMantenerEscucha({ enApp: false, conSesion: true })).toBe(false);
     expect(claveDelMensaje({ destinatario_id: null, remitente_id: "otro" }, YO)).toBe("general");
   });
 
