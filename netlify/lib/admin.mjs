@@ -26,7 +26,7 @@ export function clienteAnon() {
   return cliente(url, anon);
 }
 
-export async function exigirAdmin(authorization) {
+export async function exigirEmpleado(authorization) {
   const token = String(authorization || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return { status: 401, error: "Sesión vencida. Vuelve a entrar." };
   const anon = clienteAnon();
@@ -40,6 +40,12 @@ export async function exigirAdmin(authorization) {
     .eq("id", data.user.id)
     .maybeSingle();
   if (!empleado?.activo) return { status: 403, error: "Tu acceso está desactivado." };
-  if (!empleado.admin) return { status: 403, error: "Solo un administrador puede hacer esto." };
   return { empleado };
+}
+
+export async function exigirAdmin(authorization) {
+  const acceso = await exigirEmpleado(authorization);
+  if (acceso.error) return acceso;
+  if (!acceso.empleado.admin) return { status: 403, error: "Solo un administrador puede hacer esto." };
+  return acceso;
 }

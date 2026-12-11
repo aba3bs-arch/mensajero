@@ -1,4 +1,5 @@
 import { accionEmpleado, listarEmpleados, miFicha } from "../api.js";
+import { formatHora } from "../../shared/hora.js";
 import { sugerirPin, validarPin } from "../../shared/pin.js";
 import { el } from "../dom.js";
 import { marca, pestanas } from "../ui.js";
@@ -35,7 +36,7 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
       el("summary", {}, [
         el("strong", { text: persona.nombre }),
         el("span", {
-          text: `${persona.puesto || "Tienda"} · ${persona.activo ? "Activo" : "Inactivo"}${persona.admin ? " · Admin" : ""}`,
+          text: `${persona.puesto || "Tienda"} · ${persona.activo ? "Activo" : "Bloqueado"}${persona.admin ? " · Admin" : ""}`,
         }),
       ]),
       nombre.label,
@@ -51,6 +52,14 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
       }),
       el("label", { class: "check" }, [admin, "Es administrador"]),
       el("label", { class: "check" }, [activo, "Puede entrar"]),
+      persona.id === empleado.id
+        ? null
+        : el("button", {
+            type: "button",
+            class: persona.activo ? "peligro" : "secundario",
+            text: persona.activo ? "Bloquear" : "Quitar bloqueo",
+            onclick: () => bloquear(persona, !persona.activo),
+          }),
       el("div", { class: "acciones" }, [
         el("button", {
           type: "button",
@@ -127,19 +136,55 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
     return form;
   }
 
-  function pintar(gente) {
+  function pintar(gente, solicitudes) {
     const activos = gente.filter((persona) => persona.activo).length;
+    const bloqueados = gente.length - activos;
     cuerpo.replaceChildren(
       el("div", { class: "resumen-personal" }, [
         el("h2", { text: "Personal" }),
-        el("p", { text: `${activos} activos · ${gente.length - activos} inactivos` }),
+        el("p", { text: `${activos} activos · ${bloqueados} bloqueados` }),
+        el("button", {
+          type: "button",
+          class: "peligro",
+          text: "Borrar todos los mensajes",
+          onclick: vaciar,
+        }),
       ]),
+      solicitudesPanel(solicitudes),
     );
     for (const persona of gente) cuerpo.append(tarjeta(persona));
     cuerpo.append(formularioNuevo());
   }
 
-  async function guardar(persona, valores) {
+  function solicitudesPanel(solicitudes) {
+    const lista = solicitudes || [];
+    const bloque = el("section", { class: "bloque-ajuste" }, [
+      el("h2", { text: "Solicitudes de NIP" }),
+      el("p", {
+        class: "ayuda",
+        text: lista.length
+          ? "Al dar el NIP, díselo a la persona. Puede pedirlo otra vez cuando quiera."
+          : "Nadie ha pedido NIP.",
+      }),
+    ]);
+    for (const solicitud of lista) {
+      bloque.append(
+        el("div", { class: "solicitud" }, [
+          el("strong", { text: solicitud.nombre }),
+          el("span", { text: formatHora(solicitud.creado_at) || "" }),
+          el("button", {
+            type: "button",
+            class: "primario",
+            text: "Dar NIP",
+            onclick: () => atender(solicitud.nombre),
+          }),
+        ]),
+      );
+    }
+    return bloque;
+  }
+
+  async function guardar(persona, valores, aviso = "Empleado actualizado.") {
     if (valores.pin.trim()) {
       const formato = validarPin(valores.pin);
       if (formato) {
@@ -162,7 +207,82 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
         const ficha = await miFicha(empleado.id);
         if (ficha) onFicha(ficha);
       }
-      nota.textContent = "Empleado actualizado.";
+      nota.textContent = aviso;
+      await cargar();
+    } catch (error) {
+      nota.textContent = error.message;
+    }
+  }
+
+  async function bloquear(persona, puedeEntrar) {
+    const pregunta = puedeEntrar
+      ? `¿Quitar el bloqueo de ${persona.nombre}?`
+      : `¿Bloquear a ${persona.nombre}? Ya no podrá entrar con su NIP.`;
+    if (!window.confirm(pregunta)) return;
+    await guardar(
+      persona,
+      {
+        nombre: persona.nombre,
+        puesto: persona.puesto || "Tienda",
+        pin: "",
+        admin: Boolean(persona.admin),
+        activo: puedeEntrar,
+      },
+      puedeEntrar ? `Se quitó el bloqueo de ${persona.nombre}.` : `${persona.nombre} quedó bloqueado.`,
+    );
+  }
+
+  async function vaciar() {
+    if (!window.confirm("¿Borrar todos los mensajes de todos los chats? No se puede deshacer.")) return;
+    nota.textContent = "";
+    try {
+      await accionEmpleado({ accion: "vaciar" });
+      nota.textContent = "Se borraron todos los mensajes.";
+    } catch (error) {
+      nota.textContent = error.message;
+    }
+  }
+
+  function textoNip(resultado) {
+    if (resultado.bloqueado) {
+      return `${resultado.nombre} sigue bloqueado. Su NIP nuevo es ${resultado.pin}. Quítale el bloqueo si debe entrar.`;
+    }
+    if (resultado.creado) {
+      return `Quedó creado el acceso de ${resultado.nombre}. Su NIP es ${resultado.pin}. Díselo para que entre.`;
+    }
+    return `El NIP de ${resultado.nombre} es ${resultado.pin}. Díselo para que entre.`;
+  }
+
+  async function atender(nombre, extra = {}) {
+    nota.textContent = "";
+    try {
+      const resultado = await accionEmpleado({ accion: "atender", nombre, ...extra });
+      if (resultado.elegir) {
+        nota.textContent = `Hay varias personas llamadas ${nombre}. Elige a quién darle el NIP.`;
+        const opciones = el("div", { class: "acciones solicitud-opciones" });
+        for (const persona of resultado.opciones || []) {
+          opciones.append(
+            el("button", {
+              type: "button",
+              class: "secundario",
+              text: `${persona.nombre} · ${persona.puesto || "Tienda"}${persona.activo ? "" : " · Bloqueado"}`,
+              onclick: () => atender(nombre, { id: persona.id }),
+            }),
+          );
+        }
+        opciones.append(
+          el("button", {
+            type: "button",
+            class: "primario",
+            text: "Crear empleado nuevo",
+            onclick: () => atender(nombre, { crear: true }),
+          }),
+        );
+        cuerpo.querySelector(".solicitud-opciones")?.remove();
+        cuerpo.prepend(opciones);
+        return;
+      }
+      nota.textContent = textoNip(resultado);
       await cargar();
     } catch (error) {
       nota.textContent = error.message;
@@ -182,8 +302,15 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
   async function cargar() {
     try {
       const gente = await listarEmpleados();
+      let solicitudes = [];
+      try {
+        const pedido = await accionEmpleado({ accion: "solicitudes" });
+        solicitudes = pedido.solicitudes || [];
+      } catch {
+        solicitudes = [];
+      }
       if (cancelado) return;
-      pintar(gente);
+      pintar(gente, solicitudes);
     } catch (error) {
       nota.textContent = error.message;
     }

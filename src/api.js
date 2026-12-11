@@ -229,9 +229,35 @@ export async function marcarLeido(yo, clave) {
   );
 }
 
+async function conSesion(path, body) {
+  return leer(
+    await fetch(path, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${await tokenActual()}`,
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
 export async function borrarMensaje(id) {
-  const { error } = await supabase.rpc("borrar_mensaje", { p_id: id });
-  if (error) throw new Error("No se pudo borrar el mensaje.");
+  return conSesion("/api/mensajes", { accion: "borrar", id });
+}
+
+export async function editarMensaje(id, mensaje) {
+  return conSesion("/api/mensajes", { accion: "editar", id, mensaje });
+}
+
+export async function solicitarPin(nombre) {
+  return leer(
+    await fetch("/api/solicitar-pin", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ nombre }),
+    }),
+  );
 }
 
 export async function limpiarExpirados() {
@@ -239,7 +265,7 @@ export async function limpiarExpirados() {
   await supabase.rpc("limpiar_expirados");
 }
 
-export function escucharMensajes(alInsertar, alBorrar) {
+export function escucharMensajes(alInsertar, alBorrar, alEditar) {
   if (!supabase) return () => {};
   const canal = supabase
     .channel(`mensajes-${crypto.randomUUID()}`)
@@ -248,6 +274,9 @@ export function escucharMensajes(alInsertar, alBorrar) {
     })
     .on("postgres_changes", { event: "DELETE", schema: "public", table: "mensajes" }, (payload) => {
       alBorrar(payload.old);
+    })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "mensajes" }, (payload) => {
+      alEditar?.(payload.new);
     })
     .subscribe();
   return () => supabase.removeChannel(canal);

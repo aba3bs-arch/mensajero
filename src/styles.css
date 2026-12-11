@@ -307,13 +307,25 @@ button:focus-visible, input:focus-visible {
   border: 0;
 }
 
-.borrar {
-  margin-top: 6px;
+.borrar, .editar {
   background: transparent;
   color: inherit;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 700;
   text-decoration: underline;
-  padding: 0;
+  padding: 4px 0;
+}
+
+.acciones-msg { display: flex; gap: 14px; margin-top: 4px; }
+
+.edicion {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px;
+  margin-top: 4px;
+  color: #1c140f;
+  background: #fff;
 }
 
 .mas {
@@ -570,6 +582,18 @@ a.boton-instalar[hidden] { display: none; }
 .boton-instalar[hidden], .boton-aviso[hidden] { display: none; }
 
 .instalar-nota:empty { display: none; }
+
+.solicitud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.aviso-nip { margin: 0 0 8px; font-weight: 700; }
+
+.solicitar-nip { width: 100%; margin-top: 8px; }
 
 .acciones-chat {
   margin-left: auto;

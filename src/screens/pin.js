@@ -1,4 +1,5 @@
-import { estado, entrar, primeraVez } from "../api.js";
+import { estado, entrar, primeraVez, solicitarPin } from "../api.js";
+import { nombreSolicitud } from "../../shared/mensajes.js";
 import { el } from "../dom.js";
 import { tarjetaInstalar } from "../instalar.js";
 import { prepararSonido } from "../sonido.js";
@@ -19,6 +20,8 @@ export function pantallaPin({ onEntra }) {
   let modo = "cargando";
   let error = "";
   const alta = { nombre: "", puesto: "Encargado", pin: "" };
+  let pedido = "";
+  let aviso = "";
 
   function pintar() {
     root.replaceChildren();
@@ -57,6 +60,7 @@ export function pantallaPin({ onEntra }) {
       return;
     }
     if (modo === "alta") root.append(formularioAlta());
+    else if (modo === "solicitud") root.append(formularioSolicitud());
     else if (modo === "pin") root.append(teclado());
     root.append(instalar);
   }
@@ -72,6 +76,7 @@ export function pantallaPin({ onEntra }) {
   function teclado() {
     const panel = el("div", { class: "teclado" }, [
       error ? el("p", { class: "error", role: "alert", text: error }) : null,
+      aviso ? el("p", { class: "ayuda aviso-nip", text: aviso }) : null,
       lcd(),
     ]);
     for (const fila of TECLAS) {
@@ -94,7 +99,72 @@ export function pantallaPin({ onEntra }) {
       }
       panel.append(linea);
     }
+    panel.append(
+      el("button", {
+        type: "button",
+        class: "secundario solicitar-nip",
+        text: "Solicitar NIP",
+        onclick: () => {
+          error = "";
+          modo = "solicitud";
+          pintar();
+        },
+      }),
+    );
     return panel;
+  }
+
+  function formularioSolicitud() {
+    const nombre = el("input", {
+      name: "nombre",
+      maxlength: "80",
+      autocomplete: "name",
+      required: true,
+      value: pedido,
+      placeholder: "Tu nombre",
+    });
+    nombre.addEventListener("input", () => {
+      pedido = nombre.value;
+    });
+    const form = el("form", { class: "alta" }, [
+      error ? el("p", { class: "error", role: "alert", text: error }) : null,
+      el("h2", { text: "Solicitar NIP" }),
+      el("p", {
+        class: "ayuda",
+        text: "El encargado lo ve en su panel y te lo dice. Puedes pedirlo las veces que quieras, también desde tu celular.",
+      }),
+      etiqueta("Nombre", nombre),
+      el("button", { type: "submit", class: "primario", disabled: ocupado, text: ocupado ? "Enviando…" : "Pedir NIP" }),
+      el("button", {
+        type: "button",
+        class: "secundario",
+        text: "Volver",
+        onclick: () => {
+          error = "";
+          modo = "pin";
+          pintar();
+        },
+      }),
+    ]);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      pedido = nombre.value;
+      if (!nombreSolicitud(pedido)) return fallar("Escribe tu nombre completo.");
+      ocupado = true;
+      error = "";
+      pintar();
+      try {
+        const respuesta = await solicitarPin(nombreSolicitud(pedido));
+        ocupado = false;
+        pedido = "";
+        modo = "pin";
+        avisar(respuesta.mensaje || "Listo. Pide el NIP al encargado. Puedes solicitarlo otra vez cuando quieras.");
+      } catch (err) {
+        ocupado = false;
+        fallar(err.message);
+      }
+    });
+    return form;
   }
 
   function formularioAlta() {
@@ -167,12 +237,20 @@ export function pantallaPin({ onEntra }) {
 
   function fallar(texto) {
     error = texto;
+    aviso = "";
+    pintar();
+  }
+
+  function avisar(texto) {
+    aviso = texto;
+    error = "";
     pintar();
   }
 
   async function pulsar(tecla) {
     if (ocupado) return;
     error = "";
+    aviso = "";
     if (tecla === "CANCELAR") buffer = "";
     else if (tecla === "BORRAR") buffer = buffer.slice(0, -1);
     else if (tecla === "ENTRAR") return intentar();

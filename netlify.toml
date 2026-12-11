@@ -35,7 +35,7 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "no-referrer"
-    Permissions-Policy = "camera=(self), microphone=()"
+    Permissions-Policy = "camera=(self), microphone=(self)"
     X-Robots-Tag = "noindex"
 
 [[headers]]
