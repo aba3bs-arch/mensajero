@@ -1,6 +1,7 @@
 import {
   borrarMensaje,
   escucharMensajes,
+  enviarAudio,
   enviarFoto,
   enviarTexto,
   listarEmpleados,
@@ -8,14 +9,16 @@ import {
   mensajesDe,
   urlFoto,
 } from "../api.js";
+import { esNotaDeVoz } from "../../shared/ajustes.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
+import { crearGrabacion } from "../audio.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
 import { opcionesFoto, prepararFoto } from "../foto.js";
 import { el } from "../dom.js";
 import { animarAmconnected } from "../amconnected.js";
 import { cabeceraChat } from "../ui.js";
 
-export function pantallaChat({ empleado, clave }) {
+export function pantallaChat({ empleado, clave, onLlamar }) {
   if (!claveChatValida(clave)) {
     location.hash = "#/chats";
     return { node: el("section"), destroy() {} };
@@ -36,6 +39,12 @@ export function pantallaChat({ empleado, clave }) {
   const previa = el("img", { class: "foto-previa", alt: "Foto por enviar" });
   previa.hidden = true;
   const enviar = el("button", { type: "submit", class: "enviar", text: "➤", title: "Enviar" });
+  const vozBtn = el("button", {
+    type: "button",
+    class: "adjuntar voz",
+    title: "Grabar una nota de voz. Se borra en 24 h",
+    text: "Voz",
+  });
   const form = el("form", { class: "composer" }, [
     el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h" }, [
       el("span", { text: "Cámara" }),
@@ -45,6 +54,7 @@ export function pantallaChat({ empleado, clave }) {
       el("span", { text: "Foto" }),
       archivo,
     ]),
+    vozBtn,
     el("div", { class: "caja" }, [texto, fotoNombre, previa]),
     enviar,
   ]);
@@ -62,7 +72,16 @@ export function pantallaChat({ empleado, clave }) {
   let foto = null;
 
   function pintarCabecera() {
-    cabecera.replaceChildren(cabeceraChat(titulo, subtitulo, marca.node));
+    const llamar =
+      clave === "general"
+        ? null
+        : el("button", {
+            type: "button",
+            class: "llamar",
+            text: "Llamar",
+            onclick: () => onLlamar?.({ id: clave, nombre: titulo }),
+          });
+    cabecera.replaceChildren(cabeceraChat(titulo, subtitulo, marca.node, llamar));
   }
 
   function alFinalSiHaceFalta(forzar) {
@@ -104,14 +123,21 @@ export function pantallaChat({ empleado, clave }) {
 
   async function burbuja(msg) {
     const propio = msg.remitente_id === empleado.id;
-    const cuerpo = [el("p", { class: "texto", text: msg.mensaje || "" })];
-    if (!msg.mensaje) cuerpo.pop();
+    const cuerpo = [];
+    const escrito = String(msg.mensaje || "").trim();
+    const voz = esNotaDeVoz(msg.imagen_path);
     if (msg.imagen_path) {
       const src = await urlFoto(msg.imagen_path);
-      if (src) {
-        cuerpo.unshift(el("img", { src, alt: "Foto" }));
+      if (src && voz) {
+        cuerpo.push(el("audio", { src, controls: true, preload: "metadata" }));
+        cuerpo.push(el("span", { class: "caduca", text: "Nota de voz · 24 h" }));
+      } else if (src) {
+        cuerpo.push(el("img", { src, alt: "Foto" }));
         cuerpo.push(el("span", { class: "caduca", text: "Foto temporal · 24 h" }));
       }
+    }
+    if (escrito && !(voz && escrito === "Nota de voz")) {
+      cuerpo.push(el("p", { class: "texto", text: escrito }));
     }
     if (!propio && clave === "general") {
       cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
@@ -297,6 +323,74 @@ export function pantallaChat({ empleado, clave }) {
     enviarActual();
   });
 
+  let grabacion = null;
+  let enviandoVoz = false;
+
+  async function enviarNota(file) {
+    ocupado = true;
+    enviar.disabled = true;
+    nota.textContent = "Subiendo nota de voz…";
+    try {
+      const msg = await enviarAudio(empleado.id, clave, file);
+      nota.textContent = "";
+      agregar(msg);
+    } catch (error) {
+      nota.textContent = error.message;
+    } finally {
+      ocupado = false;
+      enviar.disabled = false;
+    }
+  }
+
+  async function pararYEnviar() {
+    if (!grabacion || enviandoVoz) return;
+    enviandoVoz = true;
+    const actual = grabacion;
+    grabacion = null;
+    vozBtn.classList.remove("grabando");
+    vozBtn.textContent = "Voz";
+    try {
+      const file = await actual.detener();
+      if (!file || file.size < 800) {
+        nota.textContent = "La nota de voz fue muy corta.";
+        return;
+      }
+      await enviarNota(file);
+    } finally {
+      enviandoVoz = false;
+    }
+  }
+
+  async function empezarVoz() {
+    if (ocupado || grabacion) return;
+    const actual = crearGrabacion({
+      alTiempo(segundos) {
+        if (grabacion !== actual) return;
+        vozBtn.textContent = segundos > 0 ? `Parar ${segundos}s` : "Parar";
+        if (segundos >= actual.tope()) pararYEnviar();
+      },
+    });
+    grabacion = actual;
+    try {
+      await actual.empezar();
+      if (grabacion !== actual) return;
+      vozBtn.classList.add("grabando");
+      vozBtn.textContent = "Parar";
+      nota.textContent = "Grabando… toca Parar para enviar.";
+    } catch (error) {
+      if (grabacion === actual) grabacion = null;
+      actual.cancelar();
+      vozBtn.classList.remove("grabando");
+      vozBtn.textContent = "Voz";
+      nota.textContent = error.message || "No se pudo usar el micrófono.";
+    }
+  }
+
+  vozBtn.addEventListener("click", () => {
+    if (grabacion) pararYEnviar();
+    else empezarVoz();
+  });
+
   const dejar = escucharMensajes(agregar, (viejo) => {
     if (!viejo?.id) return;
     mensajes = mensajes.filter((item) => item.id !== viejo.id);
@@ -313,6 +407,8 @@ export function pantallaChat({ empleado, clave }) {
     destroy() {
       cancelado = true;
       document.removeEventListener("visibilitychange", alVolver);
+      grabacion?.cancelar();
+      grabacion = null;
       limpiarPrevia();
       marca.detener();
       dejar();

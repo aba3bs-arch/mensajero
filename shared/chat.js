@@ -30,5 +30,6 @@ export function perteneceAlChat(msg, yo, chatClave) {
 
 export function vistaPrevia(texto) {
   const limpio = String(texto ?? "").trim();
+  if (limpio === "Nota de voz" || limpio === "Foto · Nota de voz") return "Nota de voz";
   return limpio || "Sin mensajes";
 }

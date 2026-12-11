@@ -1,4 +1,4 @@
-import { escucharMensajes, limpiarExpirados, resumen } from "../api.js";
+import { escucharMensajes, limpiarExpirados, resumen, urlsAvatares } from "../api.js";
 import { totalNoLeidos } from "../../shared/avisos.js";
 import { formatHora } from "../../shared/hora.js";
 import { vistaPrevia } from "../../shared/chat.js";
@@ -21,13 +21,23 @@ export function pantallaLista({ empleado, onSalir }) {
   let cancelado = false;
   let timer = 0;
 
-  function pintarFilas(filas) {
-    lista.replaceChildren();
+  let generacion = 0;
+
+  async function pintarFilas(filas) {
+    const turno = ++generacion;
     const orden = [...filas].sort((a, b) => {
       if (a.chat_clave === "general") return -1;
       if (b.chat_clave === "general") return 1;
       return (Date.parse(b.ultimo_en || "") || 0) - (Date.parse(a.ultimo_en || "") || 0);
     });
+    let fotos = new Map();
+    try {
+      fotos = await urlsAvatares(orden.filter((fila) => fila.chat_clave !== "general").map((fila) => fila.chat_clave));
+    } catch {
+      fotos = new Map();
+    }
+    if (cancelado || turno !== generacion) return;
+    lista.replaceChildren();
     ponerCuentaChats(tabs, totalNoLeidos(filas));
     if (!orden.length) {
       lista.append(el("p", { class: "vacio", text: "No hay más empleados activos." }));
@@ -35,6 +45,10 @@ export function pantallaLista({ empleado, onSalir }) {
     }
     for (const fila of orden) {
       const noLeidos = Number(fila.no_leidos) || 0;
+      const avatar = el("span", { class: "avatar" });
+      const src = fotos.get(fila.chat_clave);
+      if (src) avatar.append(el("img", { src, alt: "" }));
+      else avatar.textContent = fila.chat_clave === "general" ? "3B" : iniciales(fila.titulo);
       lista.append(
         el(
           "button",
@@ -46,7 +60,7 @@ export function pantallaLista({ empleado, onSalir }) {
             },
           },
           [
-            el("span", { class: "avatar", text: fila.chat_clave === "general" ? "3B" : iniciales(fila.titulo) }),
+            avatar,
             el("span", { class: "fila-cuerpo" }, [
               el("span", { class: "fila-top" }, [
                 el("strong", { text: fila.titulo }),

@@ -44,5 +44,6 @@ describe("vistaPrevia", () => {
   it("usa un texto vacío como sin mensajes", () => {
     expect(vistaPrevia("")).toBe("Sin mensajes");
     expect(vistaPrevia("  Hola  ")).toBe("Hola");
+    expect(vistaPrevia("Foto · Nota de voz")).toBe("Nota de voz");
   });
 });

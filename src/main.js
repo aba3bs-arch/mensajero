@@ -3,10 +3,14 @@ import { claveDelMensaje, debeSonar, mensajeEsParaMi, resumenAviso, tituloConBad
 import { claveChatValida } from "../shared/chat.js";
 import { avisarLlegada, ponerBadge } from "./avisos.js";
 import { guardarInstalacion } from "./instalar.js";
-import { prepararSonido } from "./sonido.js";
+import { archivoElegido } from "./preferencias.js";
+import { prepararSonido, tocarAviso } from "./sonido.js";
+import { crearLlamadas } from "./llamada.js";
 import { pantallaAdmin } from "./screens/admin.js";
+import { pantallaAjustes } from "./screens/ajustes.js";
 import { pantallaChat } from "./screens/chat.js";
 import { pantallaLista } from "./screens/lista.js";
+import { panelLlamada } from "./screens/panel-llamada.js";
 import { entrarConPin, pantallaPin } from "./screens/pin.js";
 import "./styles.css";
 
@@ -21,6 +25,15 @@ let empleado = null;
 let vista = null;
 let vigilando = false;
 let dejarAvisos = () => {};
+let llamadas = null;
+let timbre = "";
+const panel = panelLlamada({
+  contestar: () => llamadas?.aceptar(),
+  rechazar: () => llamadas?.rechazar(),
+  colgar: () => llamadas?.colgar(),
+  silenciar: () => llamadas?.alternarSilencio(),
+});
+document.body.append(panel.node);
 
 function ruta() {
   const hash = location.hash || "#/chats";
@@ -28,6 +41,7 @@ function ruta() {
     return { nombre: "chat", clave: decodeURIComponent(hash.slice("#/chat/".length)) };
   }
   if (hash === "#/admin") return { nombre: "admin" };
+  if (hash === "#/ajustes") return { nombre: "ajustes" };
   return { nombre: "chats" };
 }
 
@@ -46,7 +60,11 @@ function pintar() {
     if (actual.nombre === "chat" && claveChatValida(actual.clave)) {
       document.body.classList.add("en-chat");
       app.classList.add("en-chat");
-      vista = pantallaChat({ empleado, clave: actual.clave });
+      vista = pantallaChat({ empleado, clave: actual.clave, onLlamar });
+    } else if (actual.nombre === "ajustes") {
+      document.body.classList.add("en-app");
+      app.classList.add("en-app");
+      vista = pantallaAjustes({ empleado, onSalir });
     } else if (actual.nombre === "admin" && empleado.admin) {
       document.body.classList.add("en-app");
       app.classList.add("en-app");
@@ -68,17 +86,43 @@ function pintar() {
   app.replaceChildren(vista.node);
 }
 
+function asegurarLlamadas() {
+  if (llamadas || !empleado || !supabase) return;
+  llamadas = crearLlamadas({
+    supabase,
+    yo: empleado.id,
+    nombre: empleado.nombre,
+    alCambiar(estado) {
+      panel.mostrar(estado);
+      if (estado.fase === "entrante" && estado.sala !== timbre) {
+        timbre = estado.sala;
+        tocarAviso(archivoElegido() || "/aviso.wav");
+      }
+      if (estado.fase !== "entrante") timbre = "";
+    },
+  });
+}
+
+function onLlamar(destino) {
+  asegurarLlamadas();
+  llamadas?.invitar(destino);
+}
+
 async function onEntra(pin) {
   prepararSonido();
   empleado = await entrarConPin(pin);
   vigilar();
   vigilarAvisos();
+  asegurarLlamadas();
   if (location.hash !== "#/chats") location.hash = "#/chats";
   else pintar();
 }
 
 async function onSalir() {
   dejarAvisos();
+  llamadas?.cerrar();
+  llamadas = null;
+  panel.mostrar({ fase: "idle" });
   empleado = null;
   await cerrarSesion();
   if (location.hash !== "#/") location.hash = "#/";
@@ -191,6 +235,7 @@ async function arrancar() {
       } else {
         vigilar();
         vigilarAvisos();
+        asegurarLlamadas();
         limpiarExpirados();
       }
     }
