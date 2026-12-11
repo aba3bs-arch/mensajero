@@ -1,8 +1,8 @@
 import { cerrarSesion, escucharMensajes, limpiarExpirados, miFicha, resumen, supabase, supabaseConfigurado } from "./api.js";
-import { claveDelMensaje, debeSonar, mensajeEsParaMi, resumenAviso, tituloConBadge } from "../shared/avisos.js";
+import { claveDelMensaje, debeMantenerEscucha, debeSonar, mensajeEsParaMi, pantallaVisible, resumenAviso, tituloConBadge } from "../shared/avisos.js";
 import { claveChatValida } from "../shared/chat.js";
 import { avisarLlegada, ponerBadge } from "./avisos.js";
-import { guardarInstalacion } from "./instalar.js";
+import { enApp, guardarInstalacion } from "./instalar.js";
 import { archivoElegido } from "./preferencias.js";
 import { prepararSonido, tocarAviso } from "./sonido.js";
 import { crearLlamadas } from "./llamada.js";
@@ -108,12 +108,20 @@ function onLlamar(destino) {
   llamadas?.invitar(destino);
 }
 
+function sincronizarEscucha() {
+  const puente = window.App3B;
+  if (!puente) return;
+  if (debeMantenerEscucha({ enApp: enApp(), conSesion: Boolean(empleado) })) puente.escuchar?.();
+  else puente.dejar?.();
+}
+
 async function onEntra(pin) {
   prepararSonido();
   empleado = await entrarConPin(pin);
   vigilar();
   vigilarAvisos();
   asegurarLlamadas();
+  sincronizarEscucha();
   if (location.hash !== "#/chats") location.hash = "#/chats";
   else pintar();
 }
@@ -124,6 +132,7 @@ async function onSalir() {
   llamadas = null;
   panel.mostrar({ fase: "idle" });
   empleado = null;
+  sincronizarEscucha();
   await cerrarSesion();
   if (location.hash !== "#/") location.hash = "#/";
   else pintar();
@@ -169,7 +178,10 @@ function vigilarAvisos() {
       if (cancelado) return;
       document.title = tituloConBadge(aviso.total);
       await ponerBadge(aviso.total);
-      const visible = document.visibilityState === "visible";
+      const visible = pantallaVisible({
+        visibilityState: document.visibilityState,
+        appEnFondo: Boolean(window.__appEnFondo),
+      });
       const clave = (porMensaje && claveDelMensaje(pendiente, yo)) || aviso.clave;
       if (listo && porMensaje && aviso.total > ultimo && debeSonar({ visible, hash: location.hash, clave })) {
         await avisarLlegada({
@@ -236,6 +248,7 @@ async function arrancar() {
         vigilar();
         vigilarAvisos();
         asegurarLlamadas();
+        sincronizarEscucha();
         limpiarExpirados();
       }
     }

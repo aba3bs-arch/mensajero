@@ -2,16 +2,14 @@ package mx.las3b.mensajeria;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -27,8 +25,6 @@ import java.io.File;
 
 public class MainActivity extends Activity {
     static final String ORIGEN = "https://am-msj.netlify.app";
-    static final String CANAL = "mensajes";
-    static final int AVISO = 7;
     static final int PERMISO_AVISO = 8;
     static final int PERMISO_CAMARA = 9;
     static final int PERMISO_MIC = 11;
@@ -43,7 +39,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        crearCanal();
+        EscuchaService.sumarActividad();
+        Avisos.canales(this);
         pedirAvisos();
         web = new WebView(this);
         setContentView(web);
@@ -89,6 +86,34 @@ public class MainActivity extends Activity {
         });
         String destino = getIntent().getStringExtra("destino");
         web.loadUrl(destino == null ? ORIGEN + "/" : urlSegura(destino));
+        reanudarWeb();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        reanudarWeb();
+        if (web != null) web.evaluateJavascript("window.__appEnFondo=false", null);
+    }
+
+    @Override
+    protected void onStop() {
+        if (web != null) web.evaluateJavascript("window.__appEnFondo=true", null);
+        CookieManager.getInstance().flush();
+        reanudarWeb();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        EscuchaService.restarActividad();
+        super.onDestroy();
+    }
+
+    void reanudarWeb() {
+        if (web == null) return;
+        web.onResume();
+        web.resumeTimers();
     }
 
     @Override
@@ -109,16 +134,6 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, PERMISO_AVISO);
         }
-    }
-
-    void crearCanal() {
-        if (Build.VERSION.SDK_INT < 26) return;
-        NotificationChannel canal = new NotificationChannel(CANAL, "Mensajes", NotificationManager.IMPORTANCE_HIGH);
-        canal.setShowBadge(true);
-        canal.enableVibration(true);
-        canal.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-        NotificationManager avisos = getSystemService(NotificationManager.class);
-        if (avisos != null) avisos.createNotificationChannel(canal);
     }
 
     void abrirSelector() {
@@ -201,52 +216,49 @@ public class MainActivity extends Activity {
         return ORIGEN + "/";
     }
 
-    void publicar(String titulo, String cuerpo, int total, String destino) {
-        NotificationManager avisos = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (avisos == null) return;
-        if (total <= 0) {
-            avisos.cancel(AVISO);
-            return;
+    void escucharEnFondo() {
+        Intent servicio = new Intent(this, EscuchaService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(servicio);
+        else startService(servicio);
+        pedirBateria();
+    }
+
+    void dejarEscucha() {
+        stopService(new Intent(this, EscuchaService.class));
+    }
+
+    void pedirBateria() {
+        if (Build.VERSION.SDK_INT < 23) return;
+        PowerManager energia = (PowerManager) getSystemService(POWER_SERVICE);
+        if (energia == null || energia.isIgnoringBatteryOptimizations(getPackageName())) return;
+        try {
+            Intent permiso = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            permiso.setData(Uri.parse("package:" + getPackageName()));
+            startActivity(permiso);
+        } catch (RuntimeException ignorado) {
+            /* El celular no mostró el permiso de batería. */
         }
-        Intent abrir = new Intent(this, MainActivity.class);
-        abrir.putExtra("destino", destino);
-        abrir.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pendiente = PendingIntent.getActivity(
-                this,
-                0,
-                abrir,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
-                ? new Notification.Builder(this, CANAL)
-                : new Notification.Builder(this);
-        builder.setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.ic_launcher))
-                .setContentTitle(titulo == null || titulo.isEmpty() ? "3B Official" : titulo)
-                .setContentText(cuerpo == null ? "" : cuerpo)
-                .setNumber(total)
-                .setAutoCancel(true)
-                .setOnlyAlertOnce(false)
-                .setContentIntent(pendiente)
-                .setColor(0xFFB80E28);
-        if (Build.VERSION.SDK_INT < 26) {
-            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
-        }
-        avisos.notify(AVISO, builder.build());
     }
 
     class Puente {
         @JavascriptInterface
         public void avisar(String titulo, String cuerpo, int total, String destino) {
-            final String ruta = "/#/chats".equals(destino) || (destino != null && destino.matches("/#/chat/[A-Za-z0-9\\-]+"))
-                    ? destino
-                    : "/#/chats";
-            runOnUiThread(() -> publicar(titulo, cuerpo, total, ruta));
+            runOnUiThread(() -> Avisos.publicar(MainActivity.this, titulo, cuerpo, total, destino));
         }
 
         @JavascriptInterface
         public void pedirPermiso() {
             runOnUiThread(() -> pedirAvisos());
+        }
+
+        @JavascriptInterface
+        public void escuchar() {
+            runOnUiThread(() -> escucharEnFondo());
+        }
+
+        @JavascriptInterface
+        public void dejar() {
+            runOnUiThread(() -> dejarEscucha());
         }
     }
 }

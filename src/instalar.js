@@ -56,7 +56,7 @@ function esIos() {
   return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
-function enApp() {
+export function enApp() {
   return /3BMensajeriaApp/.test(navigator.userAgent || "");
 }
 
