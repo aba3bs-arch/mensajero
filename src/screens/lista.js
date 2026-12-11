@@ -95,6 +95,7 @@ export function pantallaLista({ empleado, onSalir }) {
       timer = window.setTimeout(cargar, 250);
     },
     () => cargar(),
+    () => cargar(),
   );
   limpiarExpirados().finally(cargar);
 

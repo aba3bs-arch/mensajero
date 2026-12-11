@@ -1,5 +1,6 @@
 import {
   borrarMensaje,
+  editarMensaje,
   escucharMensajes,
   enviarAudio,
   enviarFoto,
@@ -10,6 +11,7 @@ import {
   urlFoto,
 } from "../api.js";
 import { esNotaDeVoz } from "../../shared/ajustes.js";
+import { errorAlEditar, mensajeParaGuardar, puedeBorrarMensaje, puedeEditarMensaje } from "../../shared/mensajes.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
 import { crearGrabacion } from "../audio.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
@@ -70,6 +72,8 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   let ocupado = false;
   let cancelado = false;
   let foto = null;
+  let editandoId = "";
+  let borrador = "";
 
   function pintarCabecera() {
     const llamar =
@@ -136,33 +140,105 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         cuerpo.push(el("span", { class: "caduca", text: "Foto temporal · 24 h" }));
       }
     }
-    if (escrito && !(voz && escrito === "Nota de voz")) {
+    if (editandoId !== msg.id && escrito && !(voz && escrito === "Nota de voz")) {
       cuerpo.push(el("p", { class: "texto", text: escrito }));
     }
     if (!propio && clave === "general") {
       cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
     }
-    cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
-    if (empleado.admin) {
+    if (editandoId === msg.id) {
+      const editor = el("input", {
+        class: "edicion",
+        type: "text",
+        maxlength: String(MENSAJE_MAX),
+        value: borrador,
+      });
+      editor.addEventListener("input", () => {
+        borrador = editor.value;
+      });
+      editor.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          guardarEdicion(msg);
+        }
+      });
+      cuerpo.push(editor);
       cuerpo.push(
+        el("div", { class: "acciones-msg" }, [
+          el("button", { type: "button", class: "editar", text: "Guardar", onclick: () => guardarEdicion(msg) }),
+          el("button", {
+            type: "button",
+            class: "borrar",
+            text: "Cancelar",
+            onclick: () => {
+              editandoId = "";
+              pintar();
+            },
+          }),
+        ]),
+      );
+    }
+    cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
+    const acciones = [];
+    if (editandoId !== msg.id && puedeEditarMensaje(msg, empleado.id)) {
+      acciones.push(
         el("button", {
           type: "button",
-          class: "borrar",
-          text: "Borrar",
-          onclick: async () => {
-            if (!window.confirm("¿Borrar este mensaje?")) return;
-            try {
-              await borrarMensaje(msg.id);
-              mensajes = mensajes.filter((item) => item.id !== msg.id);
-              await pintar();
-            } catch (error) {
-              nota.textContent = error.message;
-            }
+          class: "editar",
+          text: "Editar",
+          onclick: () => {
+            editandoId = msg.id;
+            const escritoMsg = String(msg.mensaje || "").trim();
+            borrador = esNotaDeVoz(msg.imagen_path) && escritoMsg === "Nota de voz" ? "" : escritoMsg;
+            pintar().then(() => root.querySelector(".edicion")?.focus());
           },
         }),
       );
     }
+    if (editandoId !== msg.id && puedeBorrarMensaje(msg, empleado.id, empleado.admin)) {
+      acciones.push(
+        el("button", {
+          type: "button",
+          class: "borrar",
+          text: "Borrar",
+          onclick: () => quitarMensaje(msg),
+        }),
+      );
+    }
+    if (acciones.length) cuerpo.push(el("div", { class: "acciones-msg" }, acciones));
     return el("article", { class: propio ? "burbuja propia" : "burbuja" }, cuerpo);
+  }
+
+  async function quitarMensaje(msg) {
+    if (!window.confirm("¿Borrar este mensaje?")) return;
+    try {
+      await borrarMensaje(msg.id);
+      mensajes = mensajes.filter((item) => item.id !== msg.id);
+      if (editandoId === msg.id) editandoId = "";
+      await pintar();
+    } catch (error) {
+      nota.textContent = error.message;
+    }
+  }
+
+  async function guardarEdicion(msg) {
+    const voz = esNotaDeVoz(msg.imagen_path);
+    const fallo = errorAlEditar(borrador, { archivo: Boolean(msg.imagen_path), voz });
+    if (fallo) {
+      nota.textContent = fallo;
+      return;
+    }
+    const texto = mensajeParaGuardar(borrador, { voz });
+    try {
+      const respuesta = await editarMensaje(msg.id, texto);
+      const nuevo = respuesta.mensaje || { ...msg, mensaje: texto };
+      mensajes = mensajes.map((item) => (item.id === msg.id ? { ...item, ...nuevo } : item));
+      editandoId = "";
+      nota.textContent = "";
+      await pintar();
+    } catch (error) {
+      nota.textContent = error.message;
+    }
   }
 
   function agregar(msg) {
@@ -391,11 +467,21 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     else empezarVoz();
   });
 
-  const dejar = escucharMensajes(agregar, (viejo) => {
-    if (!viejo?.id) return;
-    mensajes = mensajes.filter((item) => item.id !== viejo.id);
-    pintar();
-  });
+  const dejar = escucharMensajes(
+    agregar,
+    (viejo) => {
+      if (!viejo?.id) return;
+      mensajes = mensajes.filter((item) => item.id !== viejo.id);
+      pintar();
+    },
+    (nuevo) => {
+      if (!nuevo?.id || !perteneceAlChat(nuevo, empleado.id, clave)) return;
+      const existe = mensajes.some((item) => item.id === nuevo.id);
+      if (!existe) return;
+      mensajes = mensajes.map((item) => (item.id === nuevo.id ? { ...item, ...nuevo } : item));
+      pintar();
+    },
+  );
 
   pintarCabecera();
   cargarInicial().catch((error) => {
