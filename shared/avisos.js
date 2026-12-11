@@ -95,3 +95,8 @@ export function debeSonar({ visible, hash, clave }) {
   if (clave && visible && hash === `#/chat/${clave}`) return false;
   return true;
 }
+
+export function debeAvisarConteo({ anterior, actual, listo }) {
+  if (!listo) return false;
+  return Math.max(0, Math.floor(Number(actual) || 0)) > Math.max(0, Math.floor(Number(anterior) || 0));
+}

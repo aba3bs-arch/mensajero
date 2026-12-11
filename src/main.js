@@ -1,5 +1,5 @@
 import { cerrarSesion, escucharMensajes, limpiarExpirados, miFicha, resumen, supabase, supabaseConfigurado } from "./api.js";
-import { claveDelMensaje, debeMantenerEscucha, debeSonar, mensajeEsParaMi, pantallaVisible, resumenAviso, tituloConBadge } from "../shared/avisos.js";
+import { claveDelMensaje, debeAvisarConteo, debeMantenerEscucha, debeSonar, mensajeEsParaMi, pantallaVisible, resumenAviso, tituloConBadge } from "../shared/avisos.js";
 import { debeAvisarLlamada } from "../shared/llamada.js";
 import { claveChatValida } from "../shared/chat.js";
 import { avisarLlegada, ponerBadge } from "./avisos.js";
@@ -15,6 +15,8 @@ import { panelLlamada } from "./screens/panel-llamada.js";
 import { entrarConPin, pantallaPin } from "./screens/pin.js";
 import { vigilarSolicitudes } from "./solicitudes.js";
 import "./styles.css";
+
+if (new URLSearchParams(location.search).get("fondo") === "1") window.__appEnFondo = true;
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
@@ -118,7 +120,7 @@ function asegurarLlamadas() {
         timbre = estado.sala;
         tocarAviso(archivoElegido() || "/aviso.wav");
       }
-      if (!avisar) {
+      if (!avisar && estado.fase !== "entrante") {
         try {
           puente?.quitarLlamada?.();
         } catch {
@@ -128,6 +130,7 @@ function asegurarLlamadas() {
       if (estado.fase !== "entrante") timbre = "";
     },
   });
+  window.__alRechazar = () => llamadas?.rechazar();
 }
 
 function onLlamar(destino) {
@@ -161,6 +164,7 @@ async function onSalir() {
   dejarSolicitudes = () => {};
   llamadas?.cerrar();
   llamadas = null;
+  window.__alRechazar = null;
   panel.mostrar({ fase: "idle" });
   empleado = null;
   sincronizarEscucha();
@@ -192,6 +196,22 @@ function vigilar() {
   });
 }
 
+function totalGuardado() {
+  try {
+    return Math.max(0, Math.floor(Number(localStorage.getItem("3b-aviso-total")) || 0));
+  } catch {
+    return 0;
+  }
+}
+
+function guardarTotal(total) {
+  try {
+    localStorage.setItem("3b-aviso-total", String(Math.max(0, Math.floor(Number(total) || 0))));
+  } catch {
+    /* El celular no guardó el conteo. */
+  }
+}
+
 function vigilarAvisos() {
   if (!empleado) return;
   dejarAvisos();
@@ -214,7 +234,9 @@ function vigilarAvisos() {
         appEnFondo: Boolean(window.__appEnFondo),
       });
       const clave = (porMensaje && claveDelMensaje(pendiente, yo)) || aviso.clave;
-      if (listo && porMensaje && aviso.total > ultimo && debeSonar({ visible, hash: location.hash, clave })) {
+      const anterior = Math.max(ultimo, totalGuardado());
+      const puede = listo || Boolean(window.__appEnFondo);
+      if (debeAvisarConteo({ anterior, actual: aviso.total, listo: puede }) && debeSonar({ visible, hash: location.hash, clave })) {
         await avisarLlegada({
           titulo: aviso.titulo,
           cuerpo: aviso.cuerpo,
@@ -225,11 +247,17 @@ function vigilarAvisos() {
       }
       ultimo = aviso.total;
       listo = true;
+      guardarTotal(aviso.total);
     } catch {
       /* Sin red el número se queda como estaba. */
     }
   }
 
+  window.__revisarAvisos = () => {
+    actualizar(false);
+    window.__revisarSolicitudes?.();
+  };
+  const pulso = window.setInterval(() => window.__revisarAvisos?.(), 8000);
   const dejarCanal = escucharMensajes(
     (msg) => {
       if (!mensajeEsParaMi(msg, yo)) return;
@@ -254,6 +282,8 @@ function vigilarAvisos() {
     if (cancelado) return;
     cancelado = true;
     window.clearTimeout(timer);
+    window.clearInterval(pulso);
+    window.__revisarAvisos = null;
     dejarCanal();
     document.removeEventListener("visibilitychange", alVer);
     window.removeEventListener("hashchange", alRuta);
@@ -293,6 +323,7 @@ async function arrancar() {
     if (url.origin !== location.origin) return;
     if (url.hash) location.hash = url.hash;
   });
+  sincronizarEscucha();
   pintar();
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
