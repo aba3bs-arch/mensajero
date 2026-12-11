@@ -43,6 +43,16 @@ export function pestanas(empleado, activa, onSalir) {
       }),
     );
   }
+  botones.push(
+    el("button", {
+      type: "button",
+      class: activa === "ajustes" ? "tab activo" : "tab",
+      onclick: () => {
+        location.hash = "#/ajustes";
+      },
+      text: "Ajustes",
+    }),
+  );
   const descarga = enlaceApk("descargar-apk");
   if (descarga) botones.push(descarga);
   botones.push(
@@ -64,7 +74,7 @@ export function ponerCuentaChats(nav, total) {
   badge.textContent = n > 99 ? "99+" : String(n);
 }
 
-export function cabeceraChat(titulo, subtitulo, marca) {
+export function cabeceraChat(titulo, subtitulo, marca, extra) {
   return el("header", { class: "cabecera-chat" }, [
     marca || null,
     el("div", { class: "cabecera-fila" }, [
@@ -78,7 +88,7 @@ export function cabeceraChat(titulo, subtitulo, marca) {
         text: "←",
       }),
       el("div", { class: "titulos" }, [el("h1", { text: titulo }), el("p", { text: subtitulo })]),
-      enlaceApk("descargar-apk"),
+      el("div", { class: "acciones-chat" }, [extra || null, enlaceApk("descargar-apk")]),
     ]),
   ]);
 }

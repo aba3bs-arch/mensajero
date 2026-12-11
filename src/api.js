@@ -154,6 +154,34 @@ export async function enviarFoto(yo, clave, file, caption) {
   return data;
 }
 
+export async function enviarAudio(yo, clave, file) {
+  const ext = file.type.includes("mp4") ? "mp4" : "webm";
+  const path = `${yo}/${crypto.randomUUID()}.${ext}`;
+  const subida = await supabase.storage.from("chat-fotos").upload(path, file, {
+    contentType: file.type || "audio/webm",
+    upsert: false,
+  });
+  if (subida.error) throw new Error("No se pudo subir la nota de voz.");
+
+  const expira = expiraFotoIso();
+  const { data, error } = await supabase
+    .from("mensajes")
+    .insert({
+      remitente_id: yo,
+      destinatario_id: clave === "general" ? null : clave,
+      mensaje: "Nota de voz",
+      imagen_path: path,
+      expira_at: expira,
+    })
+    .select(CAMPOS_MSG)
+    .single();
+  if (error) {
+    await supabase.storage.from("chat-fotos").remove([path]);
+    throw new Error("No se pudo guardar la nota de voz.");
+  }
+  return data;
+}
+
 export async function urlFoto(path) {
   if (!path || !supabase) return "";
   const cache = fotos.get(path);
@@ -162,6 +190,36 @@ export async function urlFoto(path) {
   if (error || !data?.signedUrl) return "";
   fotos.set(path, { url: data.signedUrl, hasta: Date.now() + 90_000 });
   return data.signedUrl;
+}
+
+export async function guardarAvatar(id, file) {
+  const path = `${id}/perfil.jpg`;
+  const subida = await supabase.storage.from("avatares").upload(path, file, {
+    contentType: "image/jpeg",
+    upsert: true,
+  });
+  if (subida.error) throw new Error("No se pudo guardar la foto de perfil.");
+  return path;
+}
+
+export async function quitarAvatar(id) {
+  const { error } = await supabase.storage.from("avatares").remove([`${id}/perfil.jpg`]);
+  if (error) throw new Error("No se pudo quitar la foto de perfil.");
+}
+
+export async function urlsAvatares(ids) {
+  const lista = [...new Set((ids || []).filter(Boolean))];
+  if (!lista.length || !supabase) return new Map();
+  const { data, error } = await supabase.storage.from("avatares").createSignedUrls(
+    lista.map((id) => `${id}/perfil.jpg`),
+    3600,
+  );
+  if (error || !data) return new Map();
+  const mapa = new Map();
+  data.forEach((item, indice) => {
+    if (item?.signedUrl && !item.error) mapa.set(lista[indice], item.signedUrl);
+  });
+  return mapa;
 }
 
 export async function marcarLeido(yo, clave) {
@@ -182,6 +240,7 @@ export async function limpiarExpirados() {
 }
 
 export function escucharMensajes(alInsertar, alBorrar) {
+  if (!supabase) return () => {};
   const canal = supabase
     .channel(`mensajes-${crypto.randomUUID()}`)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "mensajes" }, (payload) => {

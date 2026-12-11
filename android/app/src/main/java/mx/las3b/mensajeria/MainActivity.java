@@ -13,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -30,12 +31,14 @@ public class MainActivity extends Activity {
     static final int AVISO = 7;
     static final int PERMISO_AVISO = 8;
     static final int PERMISO_CAMARA = 9;
+    static final int PERMISO_MIC = 11;
     static final int ARCHIVO = 41;
 
     WebView web;
     ValueCallback<Uri[]> archivo;
     Uri fotoUri;
     boolean capturaPendiente;
+    PermissionRequest audioPendiente;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +75,16 @@ public class MainActivity extends Activity {
                 capturaPendiente = params.isCaptureEnabled();
                 abrirSelector();
                 return true;
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> concederMicrofono(request));
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (audioPendiente == request) audioPendiente = null;
             }
         });
         String destino = getIntent().getStringExtra("destino");
@@ -137,6 +150,35 @@ public class MainActivity extends Activity {
             capturaPendiente = false;
             abrirSelector();
         }
+        if (requestCode == PERMISO_MIC && audioPendiente != null) {
+            PermissionRequest pedido = audioPendiente;
+            audioPendiente = null;
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                pedido.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            } else {
+                pedido.deny();
+            }
+        }
+    }
+
+    void concederMicrofono(PermissionRequest request) {
+        Uri origen = request.getOrigin();
+        String host = origen == null ? "" : origen.getHost();
+        boolean pideAudio = false;
+        for (String recurso : request.getResources()) {
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(recurso)) pideAudio = true;
+        }
+        if (!"am-msj.netlify.app".equals(host) || !pideAudio) {
+            request.deny();
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            if (audioPendiente != null) audioPendiente.deny();
+            audioPendiente = request;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, PERMISO_MIC);
+            return;
+        }
+        request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
     }
 
     @Override

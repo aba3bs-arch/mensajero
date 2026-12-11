@@ -1,0 +1,14 @@
+const FASES = new Set(["idle", "llamando", "entrante", "activa"]);
+
+export function reducirLlamada(fase, evento) {
+  const actual = FASES.has(fase) ? fase : "idle";
+  if (evento === "invitar" && actual === "idle") return "llamando";
+  if (evento === "entrar" && actual === "idle") return "entrante";
+  if (evento === "aceptar" && (actual === "llamando" || actual === "entrante")) return "activa";
+  if (evento === "colgar" || evento === "rechazar" || evento === "tiempo") return "idle";
+  return actual;
+}
+
+export function salaLlamadaValida(sala) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(sala || ""));
+}
