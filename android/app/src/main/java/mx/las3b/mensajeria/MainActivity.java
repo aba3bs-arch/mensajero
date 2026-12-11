@@ -42,12 +42,12 @@ public class MainActivity extends Activity {
     boolean pedidoPermisos;
     boolean enLlamada;
     boolean altavozPrevio;
+    boolean enPantalla;
     int modoAudio = AudioManager.MODE_NORMAL;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        EscuchaService.sumarActividad();
         Avisos.canales(this);
         pedirAvisos();
         web = new WebView(this);
@@ -60,6 +60,11 @@ public class MainActivity extends Activity {
         ajustes.setUserAgentString(ajustes.getUserAgentString() + " 3BMensajeriaApp");
         web.addJavascriptInterface(new Puente(), "App3B");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                entregarContestar(view);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
@@ -100,9 +105,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (!enPantalla) {
+            enPantalla = true;
+            EscuchaService.alFrente();
+        }
         reanudarWeb();
-        Avisos.quitarLlamada(this);
         if (web != null) web.evaluateJavascript("window.__appEnFondo=false", null);
+        entregarContestar(web);
         if (avisoMicrofonoPendiente && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             avisarMicrofono(true);
         }
@@ -110,16 +119,29 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
-        if (web != null) web.evaluateJavascript("window.__appEnFondo=true", null);
-        CookieManager.getInstance().flush();
+        if (enPantalla) {
+            enPantalla = false;
+            if (web != null) web.evaluateJavascript("window.__appEnFondo=true", null);
+            CookieManager.getInstance().flush();
+            EscuchaService.alFondo();
+        }
         reanudarWeb();
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
-        EscuchaService.restarActividad();
+        if (enPantalla) {
+            enPantalla = false;
+            EscuchaService.alFondo();
+        }
         super.onDestroy();
+    }
+
+    void entregarContestar(WebView view) {
+        if (view == null || getIntent() == null || !getIntent().getBooleanExtra("contestar", false)) return;
+        view.evaluateJavascript("window.__contestarPendiente=true", null);
+        getIntent().removeExtra("contestar");
     }
 
     void reanudarWeb() {
@@ -132,6 +154,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        entregarContestar(web);
         String destino = intent.getStringExtra("destino");
         if (destino != null && web != null) web.loadUrl(urlSegura(destino));
     }
@@ -299,6 +322,36 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(servicio);
         else startService(servicio);
         pedirBateria();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::pedirPantallaDeLlamada, 1200);
+    }
+
+    void pedirPantallaDeLlamada() {
+        if (isFinishing()) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("3b", MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this) && !prefs.getBoolean("pedido_encima", false)) {
+            prefs.edit().putBoolean("pedido_encima", true).apply();
+            try {
+                Intent permiso = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+                permiso.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(permiso);
+            } catch (RuntimeException ignorado) {
+                /* El celular no mostró el permiso para verse encima. */
+            }
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 34 && !prefs.getBoolean("pedido_pantalla", false)) {
+            android.app.NotificationManager avisos = getSystemService(android.app.NotificationManager.class);
+            if (avisos != null && !avisos.canUseFullScreenIntent()) {
+                prefs.edit().putBoolean("pedido_pantalla", true).apply();
+                try {
+                    Intent permiso = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                    permiso.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(permiso);
+                } catch (RuntimeException ignorado) {
+                    /* El celular no mostró el permiso de pantalla completa. */
+                }
+            }
+        }
     }
 
     void dejarEscucha() {
@@ -351,12 +404,18 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void avisarLlamada(String nombre) {
-            runOnUiThread(() -> Avisos.llamada(MainActivity.this, nombre));
+            runOnUiThread(() -> {
+                if (EscuchaService.instancia != null) EscuchaService.instancia.sonar(nombre);
+                else Avisos.llamada(MainActivity.this, nombre);
+            });
         }
 
         @JavascriptInterface
         public void quitarLlamada() {
-            runOnUiThread(() -> Avisos.quitarLlamada(MainActivity.this));
+            runOnUiThread(() -> {
+                Avisos.quitarLlamada(MainActivity.this);
+                EscuchaService.pararTimbre();
+            });
         }
 
         @JavascriptInterface

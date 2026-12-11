@@ -5,6 +5,7 @@ import {
   debeOfrecerApk,
   debePedirAvisos,
   debeMantenerEscucha,
+  debeAvisarConteo,
   debeSonar,
   pantallaVisible,
   avisoDeSolicitud,
@@ -58,6 +59,9 @@ describe("instalación y avisos", () => {
     expect(debeSonar({ visible: true, hash: "#/chat/general", clave: "general" })).toBe(false);
     expect(debeSonar({ visible: false, hash: "#/chat/general", clave: "general" })).toBe(true);
     expect(debeSonar({ visible: true, hash: "#/chats", clave: "general" })).toBe(true);
+    expect(debeAvisarConteo({ anterior: 0, actual: 1, listo: false })).toBe(false);
+    expect(debeAvisarConteo({ anterior: 1, actual: 1, listo: true })).toBe(false);
+    expect(debeAvisarConteo({ anterior: 1, actual: 2, listo: true })).toBe(true);
     expect(pantallaVisible({ visibilityState: "visible", appEnFondo: false })).toBe(true);
     expect(pantallaVisible({ visibilityState: "visible", appEnFondo: true })).toBe(false);
     expect(pantallaVisible({ visibilityState: "hidden", appEnFondo: false })).toBe(false);
