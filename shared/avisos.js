@@ -39,8 +39,18 @@ export function mensajeEsParaMi(msg, yo) {
 }
 
 export function destinoAviso(clave) {
+  if (clave === "admin") return "/#/admin";
   if (clave === "general" || esUuid(clave)) return `/#/chat/${clave}`;
   return "/#/chats";
+}
+
+export function avisoDeSolicitud(nombre) {
+  const quien = String(nombre || "").trim() || "Alguien";
+  return {
+    titulo: "Solicitud de NIP",
+    cuerpo: `${quien} pidió su NIP.`,
+    destino: "/#/admin",
+  };
 }
 
 export function modoInstalacion({ instalada, ios, hayPrompt }) {

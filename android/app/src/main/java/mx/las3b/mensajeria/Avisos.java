@@ -12,8 +12,11 @@ import android.os.Build;
 final class Avisos {
     static final String CANAL = "mensajes";
     static final String CANAL_ESCUCHA = "escucha";
+    static final String CANAL_LLAMADA = "llamadas";
     static final int MENSAJE = 7;
     static final int ESCUCHA = 8;
+    static final int LLAMADA = 9;
+    static final int NIP = 10;
 
     private Avisos() {}
 
@@ -31,11 +34,65 @@ final class Avisos {
         escucha.setSound(null, null);
         escucha.enableVibration(false);
         avisos.createNotificationChannel(escucha);
+        NotificationChannel llamadas = new NotificationChannel(CANAL_LLAMADA, "Llamadas", NotificationManager.IMPORTANCE_HIGH);
+        llamadas.setShowBadge(true);
+        llamadas.enableVibration(true);
+        llamadas.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        avisos.createNotificationChannel(llamadas);
     }
 
     static String rutaSegura(String destino) {
-        if ("/#/chats".equals(destino) || (destino != null && destino.matches("/#/chat/[A-Za-z0-9\\-]+"))) return destino;
+        if ("/#/chats".equals(destino) || "/#/admin".equals(destino) || (destino != null && destino.matches("/#/chat/[A-Za-z0-9\\-]+"))) {
+            return destino;
+        }
         return "/#/chats";
+    }
+
+    static void nip(Context context, String titulo, String cuerpo) {
+        NotificationManager avisos = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (avisos == null) return;
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, CANAL)
+                : new Notification.Builder(context);
+        builder.setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.drawable.ic_launcher))
+                .setContentTitle(titulo == null || titulo.isEmpty() ? "Solicitud de NIP" : titulo)
+                .setContentText(cuerpo == null ? "" : cuerpo)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(false)
+                .setContentIntent(abrir(context, "/#/admin"))
+                .setColor(0xFFB80E28);
+        if (Build.VERSION.SDK_INT < 26) {
+            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+        }
+        avisos.notify(NIP, builder.build());
+    }
+
+    static void llamada(Context context, String nombre) {
+        NotificationManager avisos = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (avisos == null) return;
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(context, CANAL_LLAMADA)
+                : new Notification.Builder(context);
+        builder.setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.drawable.ic_launcher))
+                .setContentTitle("Te están llamando")
+                .setContentText(nombre == null || nombre.isEmpty() ? "Empleado" : nombre)
+                .setCategory(Notification.CATEGORY_CALL)
+                .setOngoing(true)
+                .setAutoCancel(false)
+                .setContentIntent(abrir(context, "/#/chats"))
+                .setColor(0xFFB80E28);
+        if (Build.VERSION.SDK_INT < 26) {
+            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+            builder.setPriority(Notification.PRIORITY_HIGH);
+        }
+        avisos.notify(LLAMADA, builder.build());
+    }
+
+    static void quitarLlamada(Context context) {
+        NotificationManager avisos = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (avisos != null) avisos.cancel(LLAMADA);
     }
 
     static void publicar(Context context, String titulo, String cuerpo, int total, String destino) {

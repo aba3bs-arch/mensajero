@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { nombreSolicitud } from "../../shared/mensajes.js";
+import { nombreSolicitud, ticketSolicitud } from "../../shared/mensajes.js";
 import { sugerirPin } from "../../shared/pin.js";
 import { responder } from "./http.mjs";
 import { crearEmpleado, guardarEmpleado } from "./personal.mjs";
@@ -8,6 +8,18 @@ const CUBO = "solicitudes-pin";
 
 function archivoDe(nombre) {
   return `${createHash("sha256").update(nombre.toLowerCase()).digest("hex").slice(0, 32)}.json`;
+}
+
+function hashTicket(ticket) {
+  return createHash("sha256").update(String(ticket)).digest("hex");
+}
+
+async function guardarJson(admin, path, valor) {
+  return admin.storage.from(CUBO).upload(path, Buffer.from(JSON.stringify(valor)), {
+    upsert: true,
+    contentType: "application/json",
+    cacheControl: "0",
+  });
 }
 
 async function asegurarCubo(admin) {
@@ -32,6 +44,7 @@ async function leerArchivo(admin, path) {
 export async function crearSolicitud(admin, body) {
   const nombre = nombreSolicitud(body?.nombre);
   if (!nombre) return responder(400, { error: "Escribe tu nombre completo." });
+  if (!ticketSolicitud(body?.ticket)) return responder(400, { error: "No se pudo enviar la solicitud a este celular." });
   try {
     await asegurarCubo(admin);
   } catch {
@@ -39,20 +52,36 @@ export async function crearSolicitud(admin, body) {
   }
   const path = archivoDe(nombre);
   const previa = await leerArchivo(admin, path);
-  const json = JSON.stringify({
+  const subida = await guardarJson(admin, path, {
     nombre,
     creado_at: new Date().toISOString(),
     veces: (Number(previa?.veces) || 0) + 1,
-  });
-  const subida = await admin.storage.from(CUBO).upload(path, Buffer.from(json), {
-    upsert: true,
-    contentType: "application/json",
+    ticket: hashTicket(body.ticket),
+    atendida: false,
   });
   if (subida.error) return responder(500, { error: "No se pudo enviar la solicitud." });
   return responder(200, {
     ok: true,
-    mensaje: "Listo. Pide el NIP al encargado. Puedes solicitarlo otra vez cuando quieras.",
+    mensaje: "Listo. La solicitud llegó a la app del encargado. El NIP aparecerá en tu celular.",
   });
+}
+
+export async function esperarSolicitud(admin, body) {
+  const nombre = nombreSolicitud(body?.nombre);
+  if (!nombre || !ticketSolicitud(body?.ticket)) return responder(400, { error: "Solicitud no válida." });
+  try {
+    await asegurarCubo(admin);
+  } catch {
+    return responder(500, { error: "No se pudo revisar la solicitud." });
+  }
+  const path = archivoDe(nombre);
+  const previa = await leerArchivo(admin, path);
+  const pin = String(previa?.pin || "");
+  if (!previa || previa.ticket !== hashTicket(body.ticket) || !/^\d{4}$/.test(pin)) {
+    return responder(200, { estado: "pendiente" });
+  }
+  await admin.storage.from(CUBO).remove([path]);
+  return responder(200, { estado: "listo", pin });
 }
 
 export async function listarSolicitudes(admin) {
@@ -67,7 +96,9 @@ export async function listarSolicitudes(admin) {
   for (const item of data) {
     if (!item?.name?.endsWith(".json")) continue;
     const solicitud = await leerArchivo(admin, item.name);
-    if (solicitud?.nombre) solicitudes.push({ nombre: solicitud.nombre, creado_at: solicitud.creado_at, veces: solicitud.veces || 1 });
+    if (solicitud?.nombre && !solicitud.atendida) {
+      solicitudes.push({ nombre: solicitud.nombre, creado_at: solicitud.creado_at, veces: solicitud.veces || 1 });
+    }
   }
   solicitudes.sort((a, b) => Date.parse(b.creado_at || "") - Date.parse(a.creado_at || ""));
   return responder(200, { solicitudes });
@@ -108,7 +139,7 @@ export async function atenderSolicitud(admin, actor, body) {
       pin,
     });
     if (guardado.statusCode !== 200) return guardado;
-    await admin.storage.from(CUBO).remove([archivoDe(nombre)]);
+    await publicarPin(admin, nombre, pin);
     return responder(200, {
       ok: true,
       pin,
@@ -128,6 +159,19 @@ export async function atenderSolicitud(admin, actor, body) {
     }
     return responder(creado.statusCode, { error: detalle });
   }
-  await admin.storage.from(CUBO).remove([archivoDe(nombre)]);
+  await publicarPin(admin, nombre, pin);
   return responder(200, { ok: true, pin, nombre, bloqueado: false, creado: true });
+}
+
+async function publicarPin(admin, nombre, pin) {
+  const path = archivoDe(nombre);
+  const previa = await leerArchivo(admin, path);
+  await guardarJson(admin, path, {
+    nombre: previa?.nombre || nombre,
+    creado_at: previa?.creado_at || new Date().toISOString(),
+    veces: previa?.veces || 1,
+    ticket: previa?.ticket || "",
+    pin,
+    atendida: true,
+  });
 }

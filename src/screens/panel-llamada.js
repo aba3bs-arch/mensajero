@@ -28,7 +28,7 @@ export function panelLlamada({ contestar, rechazar, colgar, silenciar }) {
         acciones.hidden = true;
         aviso = window.setTimeout(() => {
           root.hidden = true;
-        }, 2200);
+        }, 4500);
         return;
       }
       root.hidden = true;
@@ -50,13 +50,13 @@ export function panelLlamada({ contestar, rechazar, colgar, silenciar }) {
     colgarBtn.hidden = entrante;
     if (entrante) {
       titulo.textContent = "Te están llamando";
-      detalle.textContent = "Contesta para hablar por el micrófono.";
+      detalle.textContent = estado.texto || "Contesta para hablar por el micrófono.";
     } else if (estado.fase === "llamando") {
       titulo.textContent = "Llamando…";
-      detalle.textContent = "Esperando a que contesten.";
+      detalle.textContent = estado.texto || "Esperando a que contesten.";
     } else {
       titulo.textContent = "En llamada";
-      detalle.textContent = "Se oyen por el micrófono del celular.";
+      detalle.textContent = estado.texto || "Se oyen por el altavoz del celular.";
     }
   }
 

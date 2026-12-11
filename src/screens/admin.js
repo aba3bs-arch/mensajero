@@ -162,9 +162,9 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
       el("h2", { text: "Solicitudes de NIP" }),
       el("p", {
         class: "ayuda",
-        text: lista.length
-          ? "Al dar el NIP, díselo a la persona. Puede pedirlo otra vez cuando quiera."
-          : "Nadie ha pedido NIP.",
+          text: lista.length
+            ? "La solicitud llegó a esta app. Al dar el NIP, también le aparece en su celular."
+            : "Nadie ha pedido NIP.",
       }),
     ]);
     for (const solicitud of lista) {
@@ -245,12 +245,12 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
 
   function textoNip(resultado) {
     if (resultado.bloqueado) {
-      return `${resultado.nombre} sigue bloqueado. Su NIP nuevo es ${resultado.pin}. Quítale el bloqueo si debe entrar.`;
+      return `${resultado.nombre} sigue bloqueado. Su NIP nuevo es ${resultado.pin}. También le llega a su celular. Quítale el bloqueo si debe entrar.`;
     }
     if (resultado.creado) {
-      return `Quedó creado el acceso de ${resultado.nombre}. Su NIP es ${resultado.pin}. Díselo para que entre.`;
+      return `Quedó creado el acceso de ${resultado.nombre}. Su NIP es ${resultado.pin}. También le llega a su celular.`;
     }
-    return `El NIP de ${resultado.nombre} es ${resultado.pin}. Díselo para que entre.`;
+    return `El NIP de ${resultado.nombre} es ${resultado.pin}. También le llega a su celular.`;
   }
 
   async function atender(nombre, extra = {}) {
@@ -316,11 +316,17 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
     }
   }
 
+  const alPedirNip = () => {
+    if (cancelado || (document.activeElement && cuerpo.contains(document.activeElement))) return;
+    cargar();
+  };
+  window.addEventListener("nip-solicitud", alPedirNip);
   cargar();
   return {
     node: root,
     destroy() {
       cancelado = true;
+      window.removeEventListener("nip-solicitud", alPedirNip);
       brand.detener();
     },
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { archivoSonido, esNotaDeVoz, sonidoValido } from "./ajustes.js";
-import { reducirLlamada, salaLlamadaValida } from "./llamada.js";
+import { debeAvisarLlamada, errorMicrofono, reducirLlamada, salaLlamadaValida } from "./llamada.js";
 
 describe("sonidos", () => {
   it("acepta los sonidos conocidos y deja Tienda si no reconoce el valor", () => {
@@ -30,5 +30,15 @@ describe("llamada", () => {
   it("solo acepta una sala con forma de uuid", () => {
     expect(salaLlamadaValida("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).toBe(true);
     expect(salaLlamadaValida("sala")).toBe(false);
+  });
+
+  it("explica el micrófono bloqueado y avisa la llamada si la app no se ve", () => {
+    expect(errorMicrofono("NotAllowedError")).toMatch(/bloqueado/);
+    expect(errorMicrofono("NotFoundError")).toMatch(/micrófono/);
+    expect(errorMicrofono("AbortError")).toMatch(/No se pudo usar/);
+    expect(debeAvisarLlamada({ fase: "entrante", visible: true, appEnFondo: false })).toBe(false);
+    expect(debeAvisarLlamada({ fase: "entrante", visible: false, appEnFondo: false })).toBe(true);
+    expect(debeAvisarLlamada({ fase: "entrante", visible: true, appEnFondo: true })).toBe(true);
+    expect(debeAvisarLlamada({ fase: "llamando", visible: false, appEnFondo: true })).toBe(false);
   });
 });

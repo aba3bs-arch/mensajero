@@ -7,6 +7,7 @@ import {
   debeMantenerEscucha,
   debeSonar,
   pantallaVisible,
+  avisoDeSolicitud,
   destinoAviso,
   mensajeEsParaMi,
   modoInstalacion,
@@ -69,7 +70,11 @@ describe("instalación y avisos", () => {
   it("abre el chat del aviso y rechaza otra ruta", () => {
     expect(destinoAviso("general")).toBe("/#/chat/general");
     expect(destinoAviso(YO)).toBe(`/#/chat/${YO}`);
+    expect(destinoAviso("admin")).toBe("/#/admin");
     expect(destinoAviso("https://otro.example")).toBe("/#/chats");
+    expect(avisoDeSolicitud("Ana").titulo).toBe("Solicitud de NIP");
+    expect(avisoDeSolicitud("Ana").cuerpo).toBe("Ana pidió su NIP.");
+    expect(avisoDeSolicitud("Ana").destino).toBe("/#/admin");
   });
 
   it("un mensaje es mío si es general o va dirigido a mí", () => {

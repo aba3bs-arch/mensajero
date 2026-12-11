@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   errorAlEditar,
   mensajeParaGuardar,
+  claveSolicitud,
   nombreSolicitud,
   puedeBorrarMensaje,
   puedeEditarMensaje,
+  solicitudesSinVer,
+  ticketSolicitud,
 } from "./mensajes.js";
 
 const YO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -26,6 +29,16 @@ describe("mensajes propios", () => {
     expect(nombreSolicitud("  Ana   López ")).toBe("Ana López");
     expect(nombreSolicitud("A")).toBe("");
     expect(nombreSolicitud("")).toBe("");
+  });
+
+  it("reconoce el ticket del celular y las solicitudes que aún no se vieron", () => {
+    const ticket = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    expect(ticketSolicitud(ticket)).toBe(true);
+    expect(ticketSolicitud("1234")).toBe(false);
+    const nueva = { nombre: "Ana López", creado_at: "2026-12-11T08:00:00.000Z" };
+    const vieja = { nombre: "Ana López", creado_at: "2026-12-11T07:00:00.000Z" };
+    expect(solicitudesSinVer([claveSolicitud(vieja)], [vieja, nueva])).toEqual([nueva]);
+    expect(solicitudesSinVer([claveSolicitud(nueva)], [nueva])).toEqual([]);
   });
 
   it("deja la nota de voz si el texto queda vacío", () => {
