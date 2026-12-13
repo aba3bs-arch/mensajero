@@ -31,7 +31,9 @@ export function pantallaAyudaPos() {
       }),
     ),
   );
-  const form = el("form", { class: "composer" }, [el("div", { class: "caja" }, [texto]), enviar]);
+  const form = el("form", { class: "composer" }, [
+    el("div", { class: "composer-linea" }, [el("div", { class: "caja" }, [texto]), enviar]),
+  ]);
   const marca = animarAmconnected();
   const root = el("section", { class: "chat" }, [
     cabeceraChat("Ayuda POS", "Guías del punto de venta", marca.node),
