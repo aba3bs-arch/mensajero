@@ -65,8 +65,8 @@ export function debePedirAvisos({ permiso, soportado }) {
   return true;
 }
 
-export function debeOfrecerApk({ ios }) {
-  return !ios;
+export function debeOfrecerApk({ ios, enApp }) {
+  return !ios && !enApp;
 }
 
 export function debeMostrarTarjeta({ ios, enApp, instalada, permiso, soportado }) {
