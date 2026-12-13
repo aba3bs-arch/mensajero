@@ -13,11 +13,13 @@ import {
 import { esNotaDeVoz } from "../../shared/ajustes.js";
 import { errorAlEditar, mensajeParaGuardar, puedeBorrarMensaje, puedeEditarMensaje } from "../../shared/mensajes.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
+import { textoPresencia } from "../../shared/presencia.js";
 import { crearGrabacion } from "../audio.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
 import { opcionesFoto, prepararFoto } from "../foto.js";
 import { el } from "../dom.js";
 import { animarAmconnected } from "../amconnected.js";
+import { alCambiarPresencia, cuantosEnLinea, estaEnLinea } from "../presencia.js";
 import { cabeceraChat } from "../ui.js";
 
 export function pantallaChat({ empleado, clave, onLlamar }) {
@@ -67,13 +69,18 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   let mensajes = [];
   let nombres = new Map([[empleado.id, empleado.nombre]]);
   let titulo = clave === "general" ? "Chat general" : "Chat";
-  let subtitulo = clave === "general" ? "Todos en la tienda" : "";
+  let puestoOtro = "Tienda";
   let hayMas = false;
   let ocupado = false;
   let cancelado = false;
   let foto = null;
   let editandoId = "";
   let borrador = "";
+
+  function subtituloActual() {
+    if (clave === "general") return textoPresencia({ general: true, cuantos: cuantosEnLinea() });
+    return textoPresencia({ general: false, enLinea: estaEnLinea(clave), puesto: puestoOtro });
+  }
 
   function pintarCabecera() {
     const llamar =
@@ -85,8 +92,13 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
             text: "Llamar",
             onclick: () => onLlamar?.({ id: clave, nombre: titulo }),
           });
-    cabecera.replaceChildren(cabeceraChat(titulo, subtitulo, marca.node, llamar));
+    const conectado = clave === "general" ? cuantosEnLinea() > 0 : estaEnLinea(clave);
+    cabecera.replaceChildren(cabeceraChat(titulo, subtituloActual(), marca.node, llamar, conectado));
   }
+
+  const dejarMarcaPresencia = alCambiarPresencia(() => {
+    if (!cancelado) pintarCabecera();
+  });
 
   function alFinalSiHaceFalta(forzar) {
     const cerca = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 120;
@@ -261,7 +273,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         return;
       }
       titulo = otro.nombre;
-      subtitulo = otro.puesto || "Tienda";
+      puestoOtro = otro.puesto || "Tienda";
     }
     pintarCabecera();
     const pagina = await mensajesDe(clave, empleado.id);
@@ -497,6 +509,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       grabacion = null;
       limpiarPrevia();
       marca.detener();
+      dejarMarcaPresencia();
       dejar();
     },
   };

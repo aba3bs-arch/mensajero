@@ -13,6 +13,7 @@ import { pantallaChat } from "./screens/chat.js";
 import { pantallaLista } from "./screens/lista.js";
 import { panelLlamada } from "./screens/panel-llamada.js";
 import { entrarConPin, pantallaPin } from "./screens/pin.js";
+import { conectarPresencia, dejarPresencia } from "./presencia.js";
 import { vigilarSolicitudes } from "./solicitudes.js";
 import "./styles.css";
 
@@ -153,6 +154,7 @@ async function onEntra(pin) {
   dejarSolicitudes();
   dejarSolicitudes = vigilarSolicitudes(empleado);
   asegurarLlamadas();
+  conectarPresencia(supabase, empleado.id);
   sincronizarEscucha();
   if (location.hash !== "#/chats") location.hash = "#/chats";
   else pintar();
@@ -164,6 +166,7 @@ async function onSalir() {
   dejarSolicitudes = () => {};
   llamadas?.cerrar();
   llamadas = null;
+  dejarPresencia();
   window.__alRechazar = null;
   panel.mostrar({ fase: "idle" });
   empleado = null;
@@ -310,6 +313,7 @@ async function arrancar() {
         vigilarAvisos();
         dejarSolicitudes = vigilarSolicitudes(empleado);
         asegurarLlamadas();
+        conectarPresencia(supabase, empleado.id);
         sincronizarEscucha();
         limpiarExpirados();
       }

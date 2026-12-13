@@ -1,8 +1,10 @@
 import { escucharMensajes, limpiarExpirados, resumen, urlsAvatares } from "../api.js";
 import { totalNoLeidos } from "../../shared/avisos.js";
+import { esUuid, vistaPrevia } from "../../shared/chat.js";
 import { formatHora } from "../../shared/hora.js";
-import { vistaPrevia } from "../../shared/chat.js";
+import { textoPresencia } from "../../shared/presencia.js";
 import { el } from "../dom.js";
+import { alCambiarPresencia, cuantosEnLinea, estaEnLinea } from "../presencia.js";
 import { tarjetaInstalar } from "../instalar.js";
 import { marca, pestanas, ponerCuentaChats } from "../ui.js";
 
@@ -47,23 +49,38 @@ export function pantallaLista({ empleado, onSalir }) {
       const noLeidos = Number(fila.no_leidos) || 0;
       const avatar = el("span", { class: "avatar" });
       const src = fotos.get(fila.chat_clave);
+      const persona = esUuid(fila.chat_clave);
       if (src) avatar.append(el("img", { src, alt: "" }));
       else avatar.textContent = fila.chat_clave === "general" ? "3B" : iniciales(fila.titulo);
+      const enGeneral = textoPresencia({ general: true, cuantos: cuantosEnLinea() });
       lista.append(
         el(
           "button",
           {
             type: "button",
             class: "fila",
+            "data-clave": fila.chat_clave,
             onclick: () => {
               location.hash = `#/chat/${fila.chat_clave}`;
             },
           },
           [
-            avatar,
+            el("span", { class: "avatar-caja" }, [
+              avatar,
+              persona ? el("span", { class: "punto", hidden: !estaEnLinea(fila.chat_clave) }) : null,
+            ]),
             el("span", { class: "fila-cuerpo" }, [
               el("span", { class: "fila-top" }, [
-                el("strong", { text: fila.titulo }),
+                el("span", { class: "fila-nombre" }, [
+                  el("strong", { text: fila.titulo }),
+                  persona
+                    ? null
+                    : el("span", {
+                        class: "en-linea-general",
+                        hidden: cuantosEnLinea() === 0,
+                        text: enGeneral,
+                      }),
+                ]),
                 fila.ultimo_en ? el("time", { text: formatHora(fila.ultimo_en) }) : null,
               ]),
               el("span", { class: "fila-bajo" }, [
@@ -89,6 +106,19 @@ export function pantallaLista({ empleado, onSalir }) {
     }
   }
 
+  function aplicarPuntos() {
+    for (const nodo of lista.querySelectorAll(".fila")) {
+      const punto = nodo.querySelector(".punto");
+      if (punto) punto.hidden = !estaEnLinea(nodo.dataset.clave);
+    }
+    const general = lista.querySelector(".en-linea-general");
+    if (!general) return;
+    const n = cuantosEnLinea();
+    general.hidden = n === 0;
+    general.textContent = textoPresencia({ general: true, cuantos: n });
+  }
+
+  const dejarPresenciaVista = alCambiarPresencia(aplicarPuntos);
   const dejar = escucharMensajes(
     () => {
       window.clearTimeout(timer);
@@ -106,6 +136,7 @@ export function pantallaLista({ empleado, onSalir }) {
       instalar.limpiar?.();
       brand.detener();
       window.clearTimeout(timer);
+      dejarPresenciaVista();
       dejar();
     },
   };

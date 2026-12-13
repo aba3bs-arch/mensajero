@@ -238,6 +238,40 @@ button:focus-visible, input:focus-visible {
   min-height: 72px;
 }
 
+.avatar-caja {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+}
+
+.punto {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #1f8a4c;
+  border: 2px solid #fff;
+}
+
+.punto[hidden] { display: none; }
+
+.en-linea-general {
+  color: #1f8a4c;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.en-linea-general[hidden] { display: none; }
+
+.titulos p.en-linea {
+  color: #b6f5c8;
+  font-weight: 800;
+  opacity: 1;
+}
+
 .avatar {
   width: 48px;
   height: 48px;
@@ -261,6 +295,7 @@ button:focus-visible, input:focus-visible {
 
 .fila-cuerpo { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .fila-top, .fila-bajo { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.fila-nombre { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fila-top strong { font-size: 15px; }
 .fila-top time, .fila-bajo span { color: #66706a; font-size: 13px; font-weight: 400; }
 .fila-bajo span:first-child {
