@@ -14,6 +14,7 @@ import {
 import { esNotaDeVoz } from "../../shared/ajustes.js";
 import { errorAlEditar, mensajeParaGuardar, puedeBorrarMensaje, puedeEditarMensaje } from "../../shared/mensajes.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
+import { leerCita, mensajeConCita } from "../../shared/cita.js";
 import { esSoloEmoji } from "../../shared/formato.js";
 import { textoPresencia } from "../../shared/presencia.js";
 import { crearGrabacion } from "../audio.js";
@@ -73,7 +74,15 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       }),
     ),
   ]);
-  const form = el("form", { class: "composer" }, [
+  const masBtn = el("button", {
+    type: "button",
+    class: "adjuntar mas-opciones",
+    title: "Cámara, foto y nota de voz",
+    "aria-label": "Más",
+    "aria-expanded": "false",
+  });
+  masBtn.append(icono(ICONO_MAS));
+  const iconos = el("div", { class: "composer-iconos", hidden: true }, [
     el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h", "aria-label": "Cámara" }, [
       icono(ICONO_CAMARA),
       camara,
@@ -83,13 +92,17 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       archivo,
     ]),
     vozBtn,
-    emojiBtn,
-    el("div", { class: "caja" }, [texto]),
-    enviar,
+  ]);
+  const citaBar = el("div", { class: "cita-pendiente", hidden: true });
+  const form = el("form", { class: "composer" }, [
+    citaBar,
+    el("div", { class: "composer-linea" }, [masBtn, el("div", { class: "caja" }, [texto]), emojiBtn, enviar]),
+    panelEmojis,
+    iconos,
   ]);
   const cabecera = el("div", { class: "cabecera-slot" });
   const marca = animarAmconnected();
-  const root = el("section", { class: "chat" }, [cabecera, nota, hilo, panelEmojis, form]);
+  const root = el("section", { class: "chat" }, [cabecera, nota, hilo, form]);
 
   let mensajes = [];
   let nombres = new Map([[empleado.id, empleado.nombre]]);
@@ -99,6 +112,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   let ocupado = false;
   let cancelado = false;
   let gente = [];
+  let respondiendo = null;
   let editandoId = "";
   let borrador = "";
 
@@ -162,10 +176,168 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     }
   }
 
+  function pintarCita() {
+    citaBar.hidden = !respondiendo;
+    citaBar.replaceChildren();
+    if (!respondiendo) return;
+    citaBar.append(
+      el("div", {}, [
+        el("strong", { text: respondiendo.nombre }),
+        el("p", { text: respondiendo.texto || "Mensaje" }),
+      ]),
+      el("button", {
+        type: "button",
+        class: "cita-quitar",
+        text: "×",
+        title: "Cancelar respuesta",
+        "aria-label": "Cancelar respuesta",
+        onclick: () => {
+          respondiendo = null;
+          pintarCita();
+        },
+      }),
+    );
+  }
+
+  function textoCitado(msg) {
+    if (esNotaDeVoz(msg.imagen_path)) return "Nota de voz";
+    const escrita = String(msg.mensaje || "").trim();
+    const previa = leerCita(escrita);
+    const base = (previa ? previa.respuesta : escrita).trim();
+    if (msg.imagen_path && !base) return "Foto";
+    return base || "Mensaje";
+  }
+
+  function responderA(msg) {
+    const propio = msg.remitente_id === empleado.id;
+    respondiendo = {
+      nombre: nombres.get(msg.remitente_id) || (propio ? empleado.nombre : "Empleado"),
+      texto: textoCitado(msg),
+    };
+    pintarCita();
+    texto.focus();
+  }
+
+  function elegirDestino() {
+    return new Promise((resolve) => {
+      const fondo = el("div", { class: "destinos", role: "dialog", "aria-label": "Reenviar" });
+      const cerrar = (valor) => {
+        fondo.remove();
+        resolve(valor);
+      };
+      fondo.append(
+        el("div", { class: "destinos-caja" }, [
+          el("strong", { text: "Reenviar a" }),
+          ...listaDestinos().map((destino) =>
+            el("button", {
+              type: "button",
+              class: "editor-destino",
+              text: destino.clave === clave ? `${destino.nombre} · este chat` : destino.nombre,
+              onclick: () => cerrar(destino.clave),
+            }),
+          ),
+          el("button", { type: "button", class: "editor-otro", text: "Cancelar", onclick: () => cerrar("") }),
+        ]),
+      );
+      fondo.addEventListener("click", (event) => {
+        if (event.target === fondo) cerrar("");
+      });
+      document.body.append(fondo);
+    });
+  }
+
+  async function reenviarMensaje(msg) {
+    try {
+      if (!gente.length) gente = await listarEmpleados();
+      const destino = await elegirDestino();
+      if (!destino || cancelado) return;
+      if (msg.imagen_path && esNotaDeVoz(msg.imagen_path)) {
+        const blob = await bajarFoto(msg.imagen_path);
+        const tipo = blob.type || "audio/webm";
+        const ext = tipo.includes("mp4") ? "mp4" : "webm";
+        const enviado = await enviarAudio(empleado.id, destino, new File([blob], `voz.${ext}`, { type: tipo }));
+        if (destino === clave) agregar(enviado);
+        else nota.textContent = "Nota de voz reenviada.";
+        return;
+      }
+      if (msg.imagen_path) {
+        const blob = await bajarFoto(msg.imagen_path);
+        await publicarFoto(new File([blob], "foto.jpg", { type: blob.type || "image/jpeg" }), destino, msg.mensaje || "", false);
+        return;
+      }
+      const enviado = await enviarTexto(empleado.id, destino, msg.mensaje || "");
+      if (destino === clave) agregar(enviado);
+      else {
+        const nombre = destino === "general" ? "el chat general" : gente.find((persona) => persona.id === destino)?.nombre || "el chat";
+        nota.textContent = `Reenviado a ${nombre}.`;
+      }
+    } catch (error) {
+      nota.textContent = error.message;
+    }
+  }
+
+  function envolverDeslizable(msg, articulo) {
+    const fila = el("div", { class: "deslizable" });
+    fila.append(
+      el("div", { class: "pista-gesto" }, [
+        el("span", { class: "pista-responder", text: "Responder" }),
+        el("span", { class: "pista-reenviar", text: "Reenviar" }),
+      ]),
+      articulo,
+    );
+    let origenX = 0;
+    let origenY = 0;
+    let dx = 0;
+    let horizontal = false;
+    let activo = false;
+    articulo.addEventListener("pointerdown", (event) => {
+      if (event.button != null && event.button !== 0) return;
+      if (event.target.closest("button, a, audio, input, textarea, img")) return;
+      origenX = event.clientX;
+      origenY = event.clientY;
+      dx = 0;
+      horizontal = false;
+      activo = true;
+    });
+    articulo.addEventListener("pointermove", (event) => {
+      if (!activo) return;
+      const mx = event.clientX - origenX;
+      const my = event.clientY - origenY;
+      if (!horizontal) {
+        if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+        if (Math.abs(my) > Math.abs(mx)) {
+          activo = false;
+          return;
+        }
+        horizontal = true;
+        articulo.setPointerCapture?.(event.pointerId);
+      }
+      dx = Math.max(-110, Math.min(110, mx));
+      articulo.style.transform = `translateX(${dx}px)`;
+      fila.classList.toggle("hacia-responder", dx > 28);
+      fila.classList.toggle("hacia-reenviar", dx < -28);
+    });
+    const soltar = () => {
+      if (!activo && !horizontal) return;
+      if (dx > 72) responderA(msg);
+      else if (dx < -72) reenviarMensaje(msg);
+      articulo.style.transform = "";
+      fila.classList.remove("hacia-responder", "hacia-reenviar");
+      activo = false;
+      horizontal = false;
+      dx = 0;
+    };
+    articulo.addEventListener("pointerup", soltar);
+    articulo.addEventListener("pointercancel", soltar);
+    return fila;
+  }
+
   async function burbuja(msg) {
     const propio = msg.remitente_id === empleado.id;
     const cuerpo = [];
     const escrito = String(msg.mensaje || "").trim();
+    const citada = leerCita(escrito);
+    const visible = (citada ? citada.respuesta : escrito).trim();
     const voz = esNotaDeVoz(msg.imagen_path);
     if (msg.imagen_path) {
       const src = await urlFoto(msg.imagen_path);
@@ -181,8 +353,16 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         cuerpo.push(el("span", { class: "caduca", text: "Foto temporal · 24 h" }));
       }
     }
-    if (editandoId !== msg.id && escrito && !(voz && escrito === "Nota de voz")) {
-      cuerpo.push(nodoTexto(escrito));
+    if (citada && editandoId !== msg.id) {
+      cuerpo.push(
+        el("div", { class: "cita" }, [
+          el("strong", { text: citada.nombre }),
+          el("span", { text: citada.texto || "Mensaje" }),
+        ]),
+      );
+    }
+    if (editandoId !== msg.id && visible && !(voz && visible === "Nota de voz")) {
+      cuerpo.push(nodoTexto(visible));
     }
     if (!propio && clave === "general") {
       cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
@@ -240,7 +420,9 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
           onclick: () => {
             editandoId = msg.id;
             const escritoMsg = String(msg.mensaje || "").trim();
-            borrador = esNotaDeVoz(msg.imagen_path) && escritoMsg === "Nota de voz" ? "" : escritoMsg;
+            const previa = leerCita(escritoMsg);
+            const base = previa ? previa.respuesta : escritoMsg;
+            borrador = esNotaDeVoz(msg.imagen_path) && base.trim() === "Nota de voz" ? "" : base;
             pintar().then(() => root.querySelector(".edicion")?.focus());
           },
         }),
@@ -257,9 +439,9 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       );
     }
     if (acciones.length) cuerpo.push(el("div", { class: "acciones-msg" }, acciones));
-    const solo = !msg.imagen_path && !voz && esSoloEmoji(escrito);
+    const solo = !msg.imagen_path && !voz && !citada && esSoloEmoji(visible);
     const clase = [propio ? "burbuja propia" : "burbuja", solo ? "solo-emoji" : ""].filter(Boolean).join(" ");
-    return el("article", { class: clase }, cuerpo);
+    return envolverDeslizable(msg, el("article", { class: clase }, cuerpo));
   }
 
   async function quitarMensaje(msg) {
@@ -281,7 +463,8 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       nota.textContent = fallo;
       return;
     }
-    const texto = mensajeParaGuardar(borrador, { voz });
+    const previa = leerCita(msg.mensaje);
+    const texto = mensajeParaGuardar(previa ? mensajeConCita(previa, borrador) : borrador, { voz });
     try {
       const respuesta = await editarMensaje(msg.id, texto);
       const nuevo = respuesta.mensaje || { ...msg, mensaje: texto };
@@ -376,10 +559,14 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     return lista;
   }
 
-  async function publicarFoto(file, destino, caption) {
-    const msg = await enviarFoto(empleado.id, destino, file, caption);
+  async function publicarFoto(file, destino, caption, citar = false) {
+    const textoFoto = citar && respondiendo && destino === clave ? mensajeConCita(respondiendo, caption) : caption;
+    if (textoFoto.length > MENSAJE_MAX) throw new Error("El mensaje es demasiado largo.");
+    const msg = await enviarFoto(empleado.id, destino, file, textoFoto);
     if (destino === clave) {
       nota.textContent = "";
+      respondiendo = null;
+      pintarCita();
       agregar(msg);
       return;
     }
@@ -398,7 +585,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       alCerrar() {
         URL.revokeObjectURL(src);
       },
-      alEnviar: (salida, destino, caption) => publicarFoto(salida, destino, caption),
+      alEnviar: (salida, destino, caption) => publicarFoto(salida, destino, caption, true),
     });
   }
 
@@ -418,7 +605,8 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       nota.textContent = "Escribe un mensaje o elige una foto.";
       return;
     }
-    if (caption.length > MENSAJE_MAX) {
+    const cuerpo = respondiendo ? mensajeConCita(respondiendo, caption) : caption;
+    if (cuerpo.length > MENSAJE_MAX) {
       nota.textContent = "El mensaje es demasiado largo.";
       return;
     }
@@ -426,8 +614,10 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     enviar.disabled = true;
     nota.textContent = "";
     try {
-      const msg = await enviarTexto(empleado.id, clave, caption);
+      const msg = await enviarTexto(empleado.id, clave, cuerpo);
       texto.value = "";
+      respondiendo = null;
+      pintarCita();
       agregar(msg);
     } catch (error) {
       nota.textContent = error.message;
@@ -486,8 +676,20 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   document.addEventListener("visibilitychange", alVolver);
   camara.addEventListener("change", () => usarArchivo(camara));
   archivo.addEventListener("change", () => usarArchivo(archivo));
+  function ponerMas(abierto) {
+    if (!abierto && vozBtn.classList.contains("grabando")) return;
+    iconos.hidden = !abierto;
+    masBtn.classList.toggle("abierto", abierto);
+    masBtn.setAttribute("aria-expanded", abierto ? "true" : "false");
+  }
+  masBtn.addEventListener("click", () => {
+    ponerMas(iconos.hidden);
+    if (!iconos.hidden) panelEmojis.hidden = true;
+  });
   emojiBtn.addEventListener("click", () => {
+    if (vozBtn.classList.contains("grabando")) return;
     panelEmojis.hidden = !panelEmojis.hidden;
+    if (!panelEmojis.hidden) ponerMas(false);
   });
 
   form.addEventListener("submit", (event) => {
@@ -606,6 +808,8 @@ function icono(dibujo) {
   return nodo;
 }
 
+const ICONO_MAS =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const ICONO_CAMARA =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
 const ICONO_FOTO =

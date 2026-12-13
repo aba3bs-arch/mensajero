@@ -1,8 +1,10 @@
+import { TUTORIALES_POS } from "./tutoriales-pos.js";
+
 const SALUDO =
   "Pregúntame cómo se usa el POS de Las 3B. Puedo explicar cómo cobrar, el corte de caja, el PIN, los turnos, el alta, la baja, el cambio de tienda, el cubre turnos, CEDIS, las compras, el checador y un negativo. Respondo con las guías del punto de venta. No veo las ventas ni la caja.";
 
 const SIN_RESPUESTA =
-  "Eso no está en las guías que tengo. Pregúntame por cobrar, el corte, el PIN, turnos, empleados, cubre turnos, CEDIS, compras, el checador o un negativo. En el POS también está el menú Ayuda y el menú Tutorial.";
+  "Eso no está en los tutoriales del POS que tengo. Pregúntame por cobrar, el corte, servicios, venta en ruta, el PIN, turnos, empleados, cubre turnos, CEDIS, compras o un negativo. En el POS abre el menú Tutorial.";
 
 export const SUGERENCIAS = [
   { id: "cobrar", texto: "¿Cómo cobro?" },
@@ -244,19 +246,15 @@ function esSaludo(pregunta) {
   return /^(hola|buenas|buenos dias|hey|ayuda|que puedes|que sabes|menu)( pos)?$/.test(pregunta);
 }
 
-export function responderPos(pregunta) {
-  const q = normalizar(pregunta);
-  if (!q) {
-    return { id: "vacio", texto: "Escribe la pregunta. Por ejemplo: ¿cómo cobro una venta?" };
-  }
+function mejorCoincidencia(lista, pregunta) {
   let mejor = null;
   let puntos = 0;
   let largo = 0;
-  for (const tema of TEMAS) {
+  for (const tema of lista) {
     let n = 0;
     let len = 0;
     for (const clave of tema.claves) {
-      if (!contiene(q, clave)) continue;
+      if (!contiene(pregunta, clave)) continue;
       const c = normalizar(clave);
       n += c.includes(" ") ? 3 : 1;
       len = Math.max(len, c.length);
@@ -267,7 +265,29 @@ export function responderPos(pregunta) {
       mejor = tema;
     }
   }
-  if (mejor && puntos >= 1) return { id: mejor.id, texto: mejor.respuesta };
+  return { mejor, puntos, largo };
+}
+
+export function responderPos(pregunta) {
+  const q = normalizar(pregunta);
+  if (!q) {
+    return { id: "vacio", texto: "Escribe la pregunta. Por ejemplo: ¿cómo cobro una venta?" };
+  }
+  const guia = mejorCoincidencia(TEMAS, q);
+  const tutorial = mejorCoincidencia(TUTORIALES_POS, q);
+  if (tutorial.mejor && tutorial.largo > guia.largo) {
+    return {
+      id: tutorial.mejor.id,
+      texto: `Según el tutorial «${tutorial.mejor.titulo}» del POS:\n${tutorial.mejor.texto}`,
+    };
+  }
+  if (guia.mejor && guia.puntos >= 1) return { id: guia.mejor.id, texto: guia.mejor.respuesta };
+  if (tutorial.mejor && tutorial.puntos >= 1) {
+    return {
+      id: tutorial.mejor.id,
+      texto: `Según el tutorial «${tutorial.mejor.titulo}» del POS:\n${tutorial.mejor.texto}`,
+    };
+  }
   if (esSaludo(q)) return { id: "saludo", texto: SALUDO };
   return { id: "sin-respuesta", texto: SIN_RESPUESTA };
 }
