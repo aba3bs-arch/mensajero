@@ -398,6 +398,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean microfonoPermitido() {
+            return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
         public void avisarNip(String titulo, String cuerpo) {
             runOnUiThread(() -> Avisos.nip(MainActivity.this, titulo, cuerpo));
         }
