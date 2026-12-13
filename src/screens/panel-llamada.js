@@ -1,6 +1,6 @@
 import { el } from "../dom.js";
 
-export function panelLlamada({ contestar, rechazar, colgar, silenciar }) {
+export function panelLlamada({ contestar, rechazar, colgar, silenciar, altavoz }) {
   const titulo = el("p", { class: "llamada-estado" });
   const nombre = el("h2");
   const detalle = el("p");
@@ -11,7 +11,8 @@ export function panelLlamada({ contestar, rechazar, colgar, silenciar }) {
   const rechazarBtn = el("button", { type: "button", class: "peligro", text: "Rechazar", onclick: rechazar });
   const colgarBtn = el("button", { type: "button", class: "peligro", text: "Colgar", onclick: colgar });
   const silencioBtn = el("button", { type: "button", class: "secundario", text: "Silenciar", onclick: silenciar });
-  const acciones = el("div", { class: "acciones" }, [contestarBtn, rechazarBtn, silencioBtn, colgarBtn]);
+  const altavozBtn = el("button", { type: "button", class: "secundario", text: "Altavoz", onclick: altavoz });
+  const acciones = el("div", { class: "acciones" }, [contestarBtn, rechazarBtn, silencioBtn, altavozBtn, colgarBtn]);
   const root = el("section", { class: "llamada" }, [titulo, nombre, detalle, audio, acciones]);
   root.hidden = true;
   let aviso = 0;
@@ -47,6 +48,8 @@ export function panelLlamada({ contestar, rechazar, colgar, silenciar }) {
     rechazarBtn.hidden = !entrante;
     silencioBtn.hidden = !activa;
     silencioBtn.textContent = estado.silenciado ? "Activar micrófono" : "Silenciar";
+    altavozBtn.hidden = !activa;
+    altavozBtn.textContent = estado.altavoz ? "Auricular" : "Altavoz";
     colgarBtn.hidden = entrante;
     if (entrante) {
       titulo.textContent = "Te están llamando";
@@ -56,7 +59,7 @@ export function panelLlamada({ contestar, rechazar, colgar, silenciar }) {
       detalle.textContent = estado.texto || "Esperando a que contesten.";
     } else {
       titulo.textContent = "En llamada";
-      detalle.textContent = estado.texto || "Se oyen por el altavoz del celular.";
+      detalle.textContent = estado.texto || (estado.altavoz ? "Se oye por el altavoz." : "Se oye por el auricular, con menos ruido.");
     }
   }
 

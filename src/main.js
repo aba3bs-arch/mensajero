@@ -38,6 +38,7 @@ const panel = panelLlamada({
   rechazar: () => llamadas?.rechazar(),
   colgar: () => llamadas?.colgar(),
   silenciar: () => llamadas?.alternarSilencio(),
+  altavoz: () => llamadas?.alternarAltavoz(),
 });
 document.body.append(panel.node);
 
@@ -102,7 +103,7 @@ function asegurarLlamadas() {
       panel.mostrar(estado);
       const puente = window.App3B;
       try {
-        puente?.enLlamada?.(estado.fase === "activa");
+        puente?.enLlamada?.(estado.fase === "activa" || estado.fase === "llamando");
       } catch {
         /* Este celular no cambia el altavoz. */
       }
