@@ -21,6 +21,7 @@ import { el } from "../dom.js";
 import { animarAmconnected } from "../amconnected.js";
 import { alCambiarPresencia, cuantosEnLinea, estaEnLinea } from "../presencia.js";
 import { cabeceraChat } from "../ui.js";
+import { abrirFoto, cerrarFoto } from "../visor.js";
 
 export function pantallaChat({ empleado, clave, onLlamar }) {
   if (!claveChatValida(clave)) {
@@ -148,7 +149,11 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         cuerpo.push(el("audio", { src, controls: true, preload: "metadata" }));
         cuerpo.push(el("span", { class: "caduca", text: "Nota de voz · 24 h" }));
       } else if (src) {
-        cuerpo.push(el("img", { src, alt: "Foto" }));
+        cuerpo.push(
+          el("button", { type: "button", class: "abrir-foto", title: "Ver la foto", onclick: () => abrirFoto(src) }, [
+            el("img", { src, alt: "Foto" }),
+          ]),
+        );
         cuerpo.push(el("span", { class: "caduca", text: "Foto temporal · 24 h" }));
       }
     }
@@ -508,6 +513,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       grabacion?.cancelar();
       grabacion = null;
       limpiarPrevia();
+      cerrarFoto();
       marca.detener();
       dejarMarcaPresencia();
       dejar();
