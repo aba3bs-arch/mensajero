@@ -23,6 +23,33 @@ export function errorMicrofono(nombre) {
   return "No se pudo usar el micrófono.";
 }
 
+export function capturaVoz() {
+  return {
+    echoCancellation: { ideal: true },
+    noiseSuppression: { ideal: true },
+    autoGainControl: { ideal: false },
+    channelCount: { ideal: 1 },
+    sampleRate: { ideal: 48000 },
+  };
+}
+
+export function mejorarSdp(sdp) {
+  const texto = String(sdp || "");
+  const opus = texto.match(/a=rtpmap:(\d+) opus\/48000/i);
+  if (!opus) return texto;
+  const pt = opus[1];
+  const extra = ["stereo=0", "sprop-stereo=0", "useinbandfec=1", "usedtx=1", "maxaveragebitrate=32000"];
+  const fmtp = new RegExp(`a=fmtp:${pt} ([^\\r\\n]*)`);
+  const encontrado = texto.match(fmtp);
+  if (!encontrado) {
+    return texto.replace(`a=rtpmap:${pt} opus/48000/2`, `a=rtpmap:${pt} opus/48000/2\r\na=fmtp:${pt} ${extra.join(";")}`);
+  }
+  const ya = new Set(encontrado[1].split(";").map((parte) => parte.split("=")[0]));
+  const agregar = extra.filter((parte) => !ya.has(parte.split("=")[0]));
+  if (!agregar.length) return texto;
+  return texto.replace(fmtp, `a=fmtp:${pt} ${encontrado[1]};${agregar.join(";")}`);
+}
+
 export function debeAvisarLlamada({ fase, visible, appEnFondo }) {
   return fase === "entrante" && (Boolean(appEnFondo) || visible === false);
 }

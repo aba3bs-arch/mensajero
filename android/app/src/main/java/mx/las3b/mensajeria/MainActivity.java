@@ -6,6 +6,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -41,7 +43,9 @@ public class MainActivity extends Activity {
     boolean abrirAjustesMicrofono;
     boolean pedidoPermisos;
     boolean enLlamada;
+    boolean altavoz;
     boolean altavozPrevio;
+    AudioFocusRequest foco;
     boolean enPantalla;
     int modoAudio = AudioManager.MODE_NORMAL;
 
@@ -282,19 +286,53 @@ public class MainActivity extends Activity {
     }
 
     void modoLlamada(boolean activa) {
-        if (activa == enLlamada) return;
         AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (audio == null) return;
         if (activa) {
-            modoAudio = audio.getMode();
-            altavozPrevio = audio.isSpeakerphoneOn();
-            audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
-            audio.setSpeakerphoneOn(true);
-        } else {
-            audio.setSpeakerphoneOn(altavozPrevio);
-            audio.setMode(modoAudio);
+            if (!enLlamada) {
+                modoAudio = audio.getMode();
+                altavozPrevio = audio.isSpeakerphoneOn();
+                audio.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                pedirFoco(audio);
+                enLlamada = true;
+            }
+            audio.setSpeakerphoneOn(altavoz);
+            return;
         }
-        enLlamada = activa;
+        if (!enLlamada) return;
+        soltarFoco(audio);
+        audio.setSpeakerphoneOn(altavozPrevio);
+        audio.setMode(modoAudio);
+        enLlamada = false;
+        altavoz = false;
+    }
+
+    void ponerAltavoz(boolean activo) {
+        altavoz = activo;
+        if (!enLlamada) return;
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        if (audio != null) audio.setSpeakerphoneOn(activo);
+    }
+
+    void pedirFoco(AudioManager audio) {
+        if (Build.VERSION.SDK_INT < 26) {
+            audio.requestAudioFocus(null, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            return;
+        }
+        AudioAttributes voz = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+        foco = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(voz)
+                .build();
+        audio.requestAudioFocus(foco);
+    }
+
+    void soltarFoco(AudioManager audio) {
+        if (Build.VERSION.SDK_INT >= 26 && foco != null) audio.abandonAudioFocusRequest(foco);
+        else audio.abandonAudioFocus(null);
+        foco = null;
     }
 
     @Override
@@ -426,6 +464,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void enLlamada(boolean activa) {
             runOnUiThread(() -> modoLlamada(activa));
+        }
+
+        @JavascriptInterface
+        public void altavoz(boolean activo) {
+            runOnUiThread(() -> ponerAltavoz(activo));
         }
     }
 }

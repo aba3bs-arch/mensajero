@@ -1,4 +1,4 @@
-import { errorMicrofono, reducirLlamada, salaLlamadaValida } from "../shared/llamada.js";
+import { capturaVoz, errorMicrofono, mejorarSdp, reducirLlamada, salaLlamadaValida } from "../shared/llamada.js";
 import { prepararMicrofono } from "./microfono.js";
 
 const STUN = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
@@ -34,6 +34,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
   let timer = 0;
   let reintento = 0;
   let silenciado = false;
+  let altavoz = false;
   let respondiendo = false;
 
   function publicar(texto = "", flujo = null) {
@@ -43,6 +44,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
       de: otro?.id || "",
       sala: salaId,
       silenciado,
+      altavoz,
       texto,
       flujo,
     });
@@ -92,15 +94,24 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     if (envio !== entrada) window.setTimeout(() => supabase.removeChannel(envio), 1200);
   }
 
+  function avisarAudio(activo) {
+    const puente = window.App3B;
+    try {
+      puente?.enLlamada?.(activo);
+      if (activo) puente?.altavoz?.(altavoz);
+    } catch {
+      /* El navegador no cambia el auricular. */
+    }
+  }
+
   async function abrirMic(abrirAjustes = true) {
     if (local) return;
+    altavoz = false;
+    avisarAudio(true);
     await prepararMicrofono({ abrirAjustes });
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este celular no puede hacer llamadas.");
     try {
-      local = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-        video: false,
-      });
+      local = await navigator.mediaDevices.getUserMedia({ audio: capturaVoz(), video: false });
     } catch (error) {
       if (error?.name !== "OverconstrainedError" && error?.name !== "ConstraintNotSatisfiedError") {
         throw new Error(errorMicrofono(error?.name));
@@ -111,6 +122,9 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
         throw new Error(errorMicrofono(segundo?.name));
       }
     }
+    local.getAudioTracks().forEach((track) => {
+      track.contentHint = "speech";
+    });
   }
 
   function programarReintento() {
@@ -208,6 +222,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     if (pc) return;
     pc = new RTCPeerConnection(STUN);
     local.getTracks().forEach((track) => pc.addTrack(track, local));
+    await limitarRuido(pc);
     pc.onicecandidate = (event) => {
       if (event.candidate) enviarSala({ tipo: "hielo", de: yo, candidate: event.candidate.toJSON() });
     };
@@ -216,7 +231,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     };
     if (ofrezco) {
       const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
+      await pc.setLocalDescription({ type: "offer", sdp: mejorarSdp(offer.sdp) });
       await enviarSala({ tipo: "oferta", de: yo, sdp: pc.localDescription.sdp });
     }
   }
@@ -227,7 +242,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
       await pc.setRemoteDescription({ type: "offer", sdp: payload.sdp });
       await vaciarHielo();
       const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
+      await pc.setLocalDescription({ type: "answer", sdp: mejorarSdp(answer.sdp) });
       await enviarSala({ tipo: "respuesta", de: yo, sdp: pc.localDescription.sdp });
     } else if (payload.tipo === "respuesta") {
       await pc.setRemoteDescription({ type: "answer", sdp: payload.sdp });
@@ -248,6 +263,27 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
 
   function enviarSala(payload) {
     return sala?.send({ type: "broadcast", event: "señal", payload });
+  }
+
+  async function limitarRuido(conexion) {
+    const envio = conexion.getSenders().find((item) => item.track?.kind === "audio");
+    if (!envio?.getParameters) return;
+    try {
+      const params = envio.getParameters();
+      const codigos = params.encodings?.length ? params.encodings : [{}];
+      codigos[0].maxBitrate = 32000;
+      params.encodings = codigos;
+      await envio.setParameters(params);
+    } catch {
+      /* El celular usa el audio que ya negoció. */
+    }
+  }
+
+  function alternarAltavoz() {
+    if (fase !== "activa" && fase !== "llamando") return;
+    altavoz = !altavoz;
+    avisarAudio(true);
+    publicar();
   }
 
   function alternarSilencio() {
@@ -279,6 +315,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     pc = null;
     pendientes = [];
     silenciado = false;
+    altavoz = false;
     if (sala) {
       supabase.removeChannel(sala);
       sala = null;
@@ -296,6 +333,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     rechazar,
     colgar,
     alternarSilencio,
+    alternarAltavoz,
     cerrar() {
       terminar("");
       supabase.removeChannel(entrada);
