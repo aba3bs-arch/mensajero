@@ -20,6 +20,8 @@ import { esSoloEmoji } from "../../shared/formato.js";
 import { textoPresencia } from "../../shared/presencia.js";
 import { crearGrabacion } from "../audio.js";
 import { alternarNota, crearNotaVoz } from "../nota-voz.js";
+import { crearVideoMensaje } from "../video-msg.js";
+import { conTutoriales } from "../../shared/tutoriales-chat.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
 import { EMOJIS } from "../emojis.js";
 import { abrirEditorFoto, cerrarEditor } from "../editor-foto.js";
@@ -136,6 +138,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   function puedeContestar(msg) {
+    if (msg.tutorial) return false;
     return puedeResponderles(fichaRemitente(msg));
   }
 
@@ -171,6 +174,22 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     if (!cancelado) pintarCabecera();
   });
 
+  function tutorialVisto() {
+    try {
+      return localStorage.getItem("3b-tutorial-visto") === "1";
+    } catch {
+      return true;
+    }
+  }
+
+  function marcarTutorialVisto() {
+    try {
+      localStorage.setItem("3b-tutorial-visto", "1");
+    } catch {
+      /* El celular no guardó que ya vio el tutorial. */
+    }
+  }
+
   function alFinalSiHaceFalta(forzar) {
     const cerca = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 120;
     if (forzar || cerca) hilo.scrollTop = hilo.scrollHeight;
@@ -191,12 +210,14 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         }),
       );
     }
-    const lineas = lineasDeFecha(mensajes.map((msg) => msg.creado_at));
-    for (let i = 0; i < mensajes.length; i += 1) {
-      if (lineas[i].nueva) hilo.append(el("p", { class: "separador-dia", text: lineas[i].dia }));
-      hilo.append(await burbuja(mensajes[i]));
+    const visibles = conTutoriales(clave, mensajes);
+    const lineas = lineasDeFecha(visibles.map((msg) => msg.creado_at));
+    for (let i = 0; i < visibles.length; i += 1) {
+      const marcaDia = visibles[i].tutorial && !visibles[i - 1]?.tutorial ? "Así se usa el chat" : lineas[i].nueva ? lineas[i].dia : "";
+      if (marcaDia) hilo.append(el("p", { class: "separador-dia", text: marcaDia }));
+      hilo.append(await burbuja(visibles[i]));
     }
-    if (!mensajes.length) {
+    if (!visibles.length) {
       hilo.append(
         el("p", {
           class: "vacio",
@@ -319,7 +340,9 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       const toque = !arrastro && Math.abs(dx) < 16;
       const notaVoz = articulo.querySelector(".nota-voz audio");
       if (Math.abs(dx) > 72 && puedeContestar(msg)) responderA(msg);
-      else if (toque && notaVoz && objetivo && !objetivo.closest("input, textarea, a")) {
+      else if (toque && msg.tutorial) {
+        /* El tutorial se reproduce con su botón. */
+      } else if (toque && notaVoz && objetivo && !objetivo.closest("input, textarea, a")) {
         alternarNota(notaVoz, root, () => {
           nota.textContent = "No se pudo reproducir la nota.";
         });
@@ -355,7 +378,9 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     }
     const visible = (citada ? citada.respuesta : escrito).trim();
     const voz = esNotaDeVoz(msg.imagen_path);
-    if (msg.imagen_path) {
+    if (msg.video) {
+      cuerpo.push(crearVideoMensaje({ src: msg.video, poster: msg.poster }));
+    } else if (msg.imagen_path) {
       const src = await urlFoto(msg.imagen_path);
       if (src && voz) {
         cuerpo.push(crearNotaVoz(src));
@@ -381,7 +406,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       cuerpo.push(nodoTexto(visible));
     }
     if (!propio && clave === "general") {
-      cuerpo.unshift(el("span", { class: "quien", text: nombreVisible(msg) }));
+      cuerpo.unshift(el("span", { class: "quien", text: msg.tutorial ? "3B" : nombreVisible(msg) }));
     }
     if (editandoId === msg.id) {
       const editor = el("input", {
@@ -415,9 +440,9 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         ]),
       );
     }
-    cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
-    const solo = !msg.imagen_path && !voz && !citada && esSoloEmoji(visible);
-    const clase = [propio ? "burbuja propia" : "burbuja", solo ? "solo-emoji" : ""].filter(Boolean).join(" ");
+    if (!msg.tutorial) cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
+    const solo = !msg.imagen_path && !msg.video && !voz && !citada && esSoloEmoji(visible);
+    const clase = [propio ? "burbuja propia" : "burbuja", msg.video ? "con-video" : "", solo ? "solo-emoji" : ""].filter(Boolean).join(" ");
     return envolverDeslizable(msg, el("article", { class: clase }, cuerpo));
   }
 
@@ -449,7 +474,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   function abrirMenu(msg, articulo) {
-    if (editandoId === msg.id) return;
+    if (msg.tutorial || editandoId === msg.id) return;
     cerrarMenu();
     const acciones = {
       Responder: () => responderA(msg),
@@ -614,7 +639,12 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     mensajes = pagina;
     hayMas = pagina.length === PAGINA;
     await pintar();
-    alFinalSiHaceFalta(true);
+    if (clave === "general" && !tutorialVisto()) {
+      marcarTutorialVisto();
+      hilo.querySelector(".video-msg")?.scrollIntoView({ block: "start" });
+    } else {
+      alFinalSiHaceFalta(true);
+    }
     await marcarLeido(empleado.id, clave);
   }
 
