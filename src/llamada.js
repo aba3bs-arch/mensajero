@@ -68,7 +68,11 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
       salaId = payload.sala;
       poner("entrar");
       prepararMicrofono({ abrirAjustes: false }).catch(() => {});
-      timer = window.setTimeout(() => rechazar(), 60000);
+      timer = window.setTimeout(() => rechazar(), 90000);
+      if (window.__contestarPendiente) {
+        window.__contestarPendiente = false;
+        aceptar();
+      }
       return;
     }
     if (payload.tipo === "acepto" && fase === "llamando" && payload.sala === salaId && payload.de === otro?.id) {
@@ -142,7 +146,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
         nombre,
         sala: salaId,
       });
-      timer = window.setTimeout(() => terminar("No contestó"), 60000);
+      timer = window.setTimeout(() => terminar("No contestó"), 90000);
       programarReintento();
     } catch {
       terminar("No se pudo llamar.");

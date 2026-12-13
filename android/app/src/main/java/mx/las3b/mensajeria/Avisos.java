@@ -12,11 +12,13 @@ import android.os.Build;
 final class Avisos {
     static final String CANAL = "mensajes";
     static final String CANAL_ESCUCHA = "escucha";
-    static final String CANAL_LLAMADA = "llamadas";
+    static final String CANAL_LLAMADA = "llamadas-2";
     static final int MENSAJE = 7;
     static final int ESCUCHA = 8;
     static final int LLAMADA = 9;
     static final int NIP = 10;
+    static String ultimoAviso = "";
+    static long ultimoAvisoEn;
 
     private Avisos() {}
 
@@ -38,6 +40,7 @@ final class Avisos {
         llamadas.setShowBadge(true);
         llamadas.enableVibration(true);
         llamadas.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        llamadas.setSound(null, null);
         avisos.createNotificationChannel(llamadas);
     }
 
@@ -71,22 +74,34 @@ final class Avisos {
     static void llamada(Context context, String nombre) {
         NotificationManager avisos = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (avisos == null) return;
+        String quien = nombre == null || nombre.isEmpty() ? "Empleado" : nombre;
+        Intent pantalla = new Intent(context, LlamadaEntrante.class);
+        pantalla.putExtra("nombre", quien);
+        pantalla.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent completa = PendingIntent.getActivity(context, 21, pantalla, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent contestar = new Intent(context, MainActivity.class);
+        contestar.putExtra("contestar", true);
+        contestar.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent aceptar = PendingIntent.getActivity(context, 22, contestar, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent rechazar = new Intent(context, RechazoReceiver.class);
+        PendingIntent colgar = PendingIntent.getBroadcast(context, 23, rechazar, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CANAL_LLAMADA)
                 : new Notification.Builder(context);
         builder.setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.drawable.ic_launcher))
                 .setContentTitle("Te están llamando")
-                .setContentText(nombre == null || nombre.isEmpty() ? "Empleado" : nombre)
+                .setContentText(quien)
                 .setCategory(Notification.CATEGORY_CALL)
                 .setOngoing(true)
                 .setAutoCancel(false)
-                .setContentIntent(abrir(context, "/#/chats"))
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(completa)
+                .setFullScreenIntent(completa, true)
+                .addAction(0, "Contestar", aceptar)
+                .addAction(0, "Rechazar", colgar)
                 .setColor(0xFFB80E28);
-        if (Build.VERSION.SDK_INT < 26) {
-            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
-            builder.setPriority(Notification.PRIORITY_HIGH);
-        }
+        if (Build.VERSION.SDK_INT < 26) builder.setPriority(Notification.PRIORITY_MAX);
         avisos.notify(LLAMADA, builder.build());
     }
 
@@ -102,6 +117,13 @@ final class Avisos {
             avisos.cancel(MENSAJE);
             return;
         }
+        String clave = (titulo == null ? "" : titulo) + "\n" + (cuerpo == null ? "" : cuerpo);
+        long ahora = android.os.SystemClock.elapsedRealtime();
+        boolean repetido = clave.equals(ultimoAviso) && ahora - ultimoAvisoEn < 5000;
+        if (!repetido) {
+            ultimoAviso = clave;
+            ultimoAvisoEn = ahora;
+        }
         String ruta = rutaSegura(destino);
         Notification.Builder builder = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(context, CANAL)
@@ -112,7 +134,7 @@ final class Avisos {
                 .setContentText(cuerpo == null ? "" : cuerpo)
                 .setNumber(total)
                 .setAutoCancel(true)
-                .setOnlyAlertOnce(false)
+                .setOnlyAlertOnce(repetido)
                 .setContentIntent(abrir(context, ruta))
                 .setColor(0xFFB80E28);
         if (Build.VERSION.SDK_INT < 26) {

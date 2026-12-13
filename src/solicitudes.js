@@ -64,10 +64,12 @@ export function vigilarSolicitudes(empleado) {
 
   const dejarCanal = escucharSolicitudes(() => revisar());
   const timer = window.setInterval(revisar, 8000);
+  window.__revisarSolicitudes = () => revisar();
   revisar();
   return () => {
     cancelado = true;
     window.clearInterval(timer);
+    window.__revisarSolicitudes = null;
     dejarCanal();
   };
 }
