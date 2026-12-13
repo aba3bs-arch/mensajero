@@ -2,6 +2,7 @@ import { guardarAvatar, quitarAvatar, urlsAvatares } from "../api.js";
 import { SONIDOS } from "../../shared/ajustes.js";
 import { el } from "../dom.js";
 import { prepararFoto } from "../foto.js";
+import { activarMicrofono, estadoMicrofono, textoMicrofono } from "../microfono.js";
 import { guardarSonido, guardarVibrar, leerSonido, leerVibrar } from "../preferencias.js";
 import { prepararSonido, probarSonido } from "../sonido.js";
 import { marca, pestanas } from "../ui.js";
@@ -14,6 +15,7 @@ export function pantallaAjustes({ empleado, onSalir }) {
   const archivo = el("input", { type: "file", accept: "image/*" });
   const vibrar = el("input", { type: "checkbox" });
   vibrar.checked = leerVibrar();
+  const estado = el("p", { class: "estado-microfono", text: "Sin revisar" });
   const brand = marca(empleado.nombre);
   const sonidos = el("div", { class: "sonidos" });
   let elegido = leerSonido();
@@ -95,6 +97,30 @@ export function pantallaAjustes({ empleado, onSalir }) {
         ]),
       ]),
       el("section", { class: "bloque-ajuste" }, [
+        el("h2", { text: "Micrófono" }),
+        el("p", {
+          class: "ayuda",
+          text: "Hace falta para las llamadas y las notas de voz. Si el celular lo bloqueó, el botón abre sus ajustes: Permisos y luego Micrófono.",
+        }),
+        estado,
+        el("button", {
+          type: "button",
+          class: "primario",
+          text: "Activar micrófono",
+          onclick: async () => {
+            nota.textContent = "Revisando el micrófono…";
+            try {
+              await activarMicrofono();
+              pintarMicrofono("activado");
+              nota.textContent = "El micrófono quedó activado.";
+            } catch (error) {
+              pintarMicrofono("bloqueado");
+              nota.textContent = error?.message || "El micrófono sigue bloqueado.";
+            }
+          },
+        }),
+      ]),
+      el("section", { class: "bloque-ajuste" }, [
         el("h2", { text: "Sonido de los avisos" }),
         el("p", { class: "ayuda", text: "Suena cuando llega un mensaje y no estás en ese chat." }),
         sonidos,
@@ -112,11 +138,23 @@ export function pantallaAjustes({ empleado, onSalir }) {
     iniciales.hidden = true;
   }
 
+  async function pintarMicrofono(forzado) {
+    const actual = forzado || (await estadoMicrofono());
+    estado.className = `estado-microfono ${actual}`;
+    estado.textContent = textoMicrofono(actual);
+  }
+
+  const alVolver = () => {
+    if (document.visibilityState === "visible") pintarMicrofono().catch(() => {});
+  };
+  document.addEventListener("visibilitychange", alVolver);
   mostrarFoto().catch(() => {});
+  pintarMicrofono().catch(() => {});
 
   return {
     node: root,
     destroy() {
+      document.removeEventListener("visibilitychange", alVolver);
       brand.detener();
     },
   };
