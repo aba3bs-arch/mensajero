@@ -1,3 +1,4 @@
+import { empleadoVisible } from "../../shared/admins-aviso.js";
 import { accionEmpleado, listarEmpleados, miFicha } from "../api.js";
 import { formatHora } from "../../shared/hora.js";
 import { sugerirPin, validarPin } from "../../shared/pin.js";
@@ -301,7 +302,7 @@ export function pantallaAdmin({ empleado, onSalir, onFicha }) {
 
   async function cargar() {
     try {
-      const gente = await listarEmpleados();
+      const gente = (await listarEmpleados()).filter((persona) => empleadoVisible(empleado, persona));
       let solicitudes = [];
       try {
         const pedido = await accionEmpleado({ accion: "solicitudes" });

@@ -11,6 +11,7 @@ import {
   mensajesDe,
   urlFoto,
 } from "../api.js";
+import { empleadoVisible, esAdminAviso, nombreEnGeneral, puedeResponderles } from "../../shared/admins-aviso.js";
 import { esNotaDeVoz } from "../../shared/ajustes.js";
 import { errorAlEditar, mensajeParaGuardar, opcionesDeMensaje } from "../../shared/mensajes.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, destinosDeCopia, perteneceAlChat } from "../../shared/chat.js";
@@ -118,8 +119,37 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   let editandoId = "";
   let borrador = "";
 
+  function idsVisibles() {
+    return new Set(gente.map((persona) => persona.id));
+  }
+
+  function enLineaGeneral() {
+    return cuantosEnLinea(idsVisibles());
+  }
+
+  function fichaRemitente(msg) {
+    return {
+      yo: empleado,
+      remitenteId: msg.remitente_id,
+      nombreRemitente: nombres.get(msg.remitente_id) || "",
+    };
+  }
+
+  function puedeContestar(msg) {
+    return puedeResponderles(fichaRemitente(msg));
+  }
+
+  function nombreVisible(msg) {
+    return nombreEnGeneral(fichaRemitente(msg));
+  }
+
+  async function tomarGente() {
+    const lista = await listarEmpleados();
+    return lista.filter((persona) => empleadoVisible(empleado, persona));
+  }
+
   function subtituloActual() {
-    if (clave === "general") return textoPresencia({ general: true, cuantos: cuantosEnLinea() });
+    if (clave === "general") return textoPresencia({ general: true, cuantos: enLineaGeneral() });
     return textoPresencia({ general: false, enLinea: estaEnLinea(clave), puesto: puestoOtro });
   }
 
@@ -133,7 +163,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
             text: "Llamar",
             onclick: () => onLlamar?.({ id: clave, nombre: titulo }),
           });
-    const conectado = clave === "general" ? cuantosEnLinea() > 0 : estaEnLinea(clave);
+    const conectado = clave === "general" ? enLineaGeneral() > 0 : estaEnLinea(clave);
     cabecera.replaceChildren(cabeceraChat(titulo, subtituloActual(), marca.node, llamar, conectado));
   }
 
@@ -212,9 +242,10 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   function responderA(msg) {
+    if (!puedeContestar(msg)) return;
     const propio = msg.remitente_id === empleado.id;
     respondiendo = {
-      nombre: nombres.get(msg.remitente_id) || (propio ? empleado.nombre : "Empleado"),
+      nombre: propio ? empleado.nombre : nombreVisible(msg),
       texto: textoCitado(msg),
     };
     pintarCita();
@@ -287,7 +318,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       if (!activo && !horizontal) return;
       const toque = !arrastro && Math.abs(dx) < 16;
       const notaVoz = articulo.querySelector(".nota-voz audio");
-      if (Math.abs(dx) > 72) responderA(msg);
+      if (Math.abs(dx) > 72 && puedeContestar(msg)) responderA(msg);
       else if (toque && notaVoz && objetivo && !objetivo.closest("input, textarea, a")) {
         alternarNota(notaVoz, root, () => {
           nota.textContent = "No se pudo reproducir la nota.";
@@ -318,7 +349,10 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     const propio = msg.remitente_id === empleado.id;
     const cuerpo = [];
     const escrito = String(msg.mensaje || "").trim();
-    const citada = leerCita(escrito);
+    let citada = leerCita(escrito);
+    if (citada && !esAdminAviso(empleado.nombre) && esAdminAviso(citada.nombre)) {
+      citada = { ...citada, nombre: "Aviso" };
+    }
     const visible = (citada ? citada.respuesta : escrito).trim();
     const voz = esNotaDeVoz(msg.imagen_path);
     if (msg.imagen_path) {
@@ -347,7 +381,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       cuerpo.push(nodoTexto(visible));
     }
     if (!propio && clave === "general") {
-      cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
+      cuerpo.unshift(el("span", { class: "quien", text: nombreVisible(msg) }));
     }
     if (editandoId === msg.id) {
       const editor = el("input", {
@@ -423,7 +457,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       Borrar: () => quitarMensaje(msg),
       Reenviar: () => pedirCopia(msg),
     };
-    const opciones = opcionesDeMensaje(msg, empleado.id, empleado.admin).map((texto) => ({
+    const opciones = opcionesDeMensaje(msg, empleado.id, empleado.admin, { responder: puedeContestar(msg) }).map((texto) => ({
       texto,
       peligro: texto === "Borrar",
       accion: acciones[texto],
@@ -510,7 +544,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
 
   async function pedirCopia(msg) {
     try {
-      if (!gente.length) gente = await listarEmpleados();
+      if (!gente.length) gente = await tomarGente();
       const destino = await elegirDestino("Reenviar a", true);
       if (!destino || cancelado) return;
       await copiarMensaje(msg, destino, true);
@@ -562,7 +596,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   async function cargarInicial() {
-    gente = await listarEmpleados();
+    gente = await tomarGente();
     if (cancelado) return;
     for (const persona of gente) nombres.set(persona.id, persona.nombre);
     if (clave !== "general") {
@@ -722,7 +756,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     nota.textContent = "Preparando foto…";
     try {
       const lista = await prepararFoto(file);
-      if (!gente.length) gente = await listarEmpleados();
+      if (!gente.length) gente = await tomarGente();
       nota.textContent = "";
       abrirEdicion(lista);
     } catch (error) {
