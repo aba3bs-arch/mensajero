@@ -89,12 +89,15 @@ function botonVolver() {
   return boton;
 }
 
-export function cabeceraChat(titulo, subtitulo, marca, extra) {
+export function cabeceraChat(titulo, subtitulo, marca, extra, enLinea = false) {
   return el("header", { class: "cabecera-chat" }, [
     marca || null,
     el("div", { class: "cabecera-fila" }, [
       botonVolver(),
-      el("div", { class: "titulos" }, [el("h1", { text: titulo }), el("p", { text: subtitulo })]),
+      el("div", { class: "titulos" }, [
+        el("h1", { text: titulo }),
+        el("p", { class: enLinea ? "en-linea" : "", text: subtitulo }),
+      ]),
       el("div", { class: "acciones-chat" }, [extra || null, enlaceApk("descargar-apk")]),
     ]),
   ]);
