@@ -14,6 +14,7 @@ import {
 import { esNotaDeVoz } from "../../shared/ajustes.js";
 import { errorAlEditar, mensajeParaGuardar, puedeBorrarMensaje, puedeEditarMensaje } from "../../shared/mensajes.js";
 import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
+import { esSoloEmoji } from "../../shared/formato.js";
 import { textoPresencia } from "../../shared/presencia.js";
 import { crearGrabacion } from "../audio.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
@@ -67,6 +68,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
         type: "button",
         class: "emoji",
         text: signo,
+        onpointerdown: (event) => event.preventDefault(),
         onclick: () => insertarEnMensaje(signo),
       }),
     ),
@@ -255,7 +257,9 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       );
     }
     if (acciones.length) cuerpo.push(el("div", { class: "acciones-msg" }, acciones));
-    return el("article", { class: propio ? "burbuja propia" : "burbuja" }, cuerpo);
+    const solo = !msg.imagen_path && !voz && esSoloEmoji(escrito);
+    const clase = [propio ? "burbuja propia" : "burbuja", solo ? "solo-emoji" : ""].filter(Boolean).join(" ");
+    return el("article", { class: clase }, cuerpo);
   }
 
   async function quitarMensaje(msg) {
@@ -337,16 +341,31 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   let leyendo = false;
   let ultimaFoto = "";
 
+  let caret = { inicio: 0, fin: 0 };
+
+  function guardarCaret() {
+    caret = {
+      inicio: texto.selectionStart ?? texto.value.length,
+      fin: texto.selectionEnd ?? texto.value.length,
+    };
+  }
+
   function insertarEnMensaje(signo) {
-    const inicio = texto.selectionStart ?? texto.value.length;
-    const fin = texto.selectionEnd ?? inicio;
+    const enfocado = document.activeElement === texto;
+    const inicio = enfocado ? texto.selectionStart ?? caret.inicio : caret.inicio;
+    const fin = enfocado ? texto.selectionEnd ?? caret.fin : caret.fin;
     const siguiente = texto.value.slice(0, inicio) + signo + texto.value.slice(fin);
     if (siguiente.length > MENSAJE_MAX) return;
     texto.value = siguiente;
     const pos = inicio + signo.length;
+    caret = { inicio: pos, fin: pos };
     texto.focus();
     texto.setSelectionRange(pos, pos);
   }
+
+  texto.addEventListener("keyup", guardarCaret);
+  texto.addEventListener("click", guardarCaret);
+  texto.addEventListener("input", guardarCaret);
 
   function listaDestinos() {
     const lista = [{ clave: "general", nombre: "Chat general" }];

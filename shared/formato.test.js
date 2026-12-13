@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partesFormato, textoPlano } from "./formato.js";
+import { esSoloEmoji, partesFormato, textoPlano } from "./formato.js";
 
 describe("partesFormato", () => {
   it("pone en negrita lo que va entre asteriscos y en amarillo lo que va entre comillas", () => {
@@ -28,5 +28,15 @@ describe("partesFormato", () => {
 
   it("no cruza un salto de línea", () => {
     expect(partesFormato("*hola\nque*")).toEqual([{ tipo: "texto", texto: "*hola\nque*" }]);
+  });
+
+  it("reconoce un mensaje que es solo emojis para pegarlos grandes", () => {
+    expect(esSoloEmoji("😀")).toBe(true);
+    expect(esSoloEmoji("❤️")).toBe(true);
+    expect(esSoloEmoji("👍🏻😂")).toBe(true);
+    expect(esSoloEmoji("👨‍👩‍👧")).toBe(true);
+    expect(esSoloEmoji("😀😀😀😀")).toBe(false);
+    expect(esSoloEmoji("hola 😀")).toBe(false);
+    expect(esSoloEmoji("   ")).toBe(false);
   });
 });
