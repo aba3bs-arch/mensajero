@@ -45,3 +45,14 @@ export function textoPlano(texto) {
     .map((parte) => parte.texto)
     .join("");
 }
+
+/** Uno a tres emojis, sin letras: se pegan grandes, como en un mensajero. */
+export function esSoloEmoji(texto) {
+  const limpio = String(texto ?? "").trim();
+  if (!limpio || typeof Intl.Segmenter !== "function") return false;
+  const partes = [...new Intl.Segmenter("es", { granularity: "grapheme" }).segment(limpio)]
+    .map((item) => item.segment)
+    .filter((item) => item.trim());
+  if (!partes.length || partes.length > 3) return false;
+  return partes.every((parte) => /\p{Extended_Pictographic}/u.test(parte));
+}
