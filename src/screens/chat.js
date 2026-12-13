@@ -5,7 +5,6 @@ import {
   enviarAudio,
   enviarFoto,
   enviarTexto,
-  bajarFoto,
   listarEmpleados,
   marcarLeido,
   mensajesDe,
@@ -218,70 +217,12 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     texto.focus();
   }
 
-  function elegirDestino() {
-    return new Promise((resolve) => {
-      const fondo = el("div", { class: "destinos", role: "dialog", "aria-label": "Reenviar" });
-      const cerrar = (valor) => {
-        fondo.remove();
-        resolve(valor);
-      };
-      fondo.append(
-        el("div", { class: "destinos-caja" }, [
-          el("strong", { text: "Reenviar a" }),
-          ...listaDestinos().map((destino) =>
-            el("button", {
-              type: "button",
-              class: "editor-destino",
-              text: destino.clave === clave ? `${destino.nombre} · este chat` : destino.nombre,
-              onclick: () => cerrar(destino.clave),
-            }),
-          ),
-          el("button", { type: "button", class: "editor-otro", text: "Cancelar", onclick: () => cerrar("") }),
-        ]),
-      );
-      fondo.addEventListener("click", (event) => {
-        if (event.target === fondo) cerrar("");
-      });
-      document.body.append(fondo);
-    });
-  }
-
-  async function reenviarMensaje(msg) {
-    try {
-      if (!gente.length) gente = await listarEmpleados();
-      const destino = await elegirDestino();
-      if (!destino || cancelado) return;
-      if (msg.imagen_path && esNotaDeVoz(msg.imagen_path)) {
-        const blob = await bajarFoto(msg.imagen_path);
-        const tipo = blob.type || "audio/webm";
-        const ext = tipo.includes("mp4") ? "mp4" : "webm";
-        const enviado = await enviarAudio(empleado.id, destino, new File([blob], `voz.${ext}`, { type: tipo }));
-        if (destino === clave) agregar(enviado);
-        else nota.textContent = "Nota de voz reenviada.";
-        return;
-      }
-      if (msg.imagen_path) {
-        const blob = await bajarFoto(msg.imagen_path);
-        await publicarFoto(new File([blob], "foto.jpg", { type: blob.type || "image/jpeg" }), destino, msg.mensaje || "", false);
-        return;
-      }
-      const enviado = await enviarTexto(empleado.id, destino, msg.mensaje || "");
-      if (destino === clave) agregar(enviado);
-      else {
-        const nombre = destino === "general" ? "el chat general" : gente.find((persona) => persona.id === destino)?.nombre || "el chat";
-        nota.textContent = `Reenviado a ${nombre}.`;
-      }
-    } catch (error) {
-      nota.textContent = error.message;
-    }
-  }
-
   function envolverDeslizable(msg, articulo) {
     const fila = el("div", { class: "deslizable" });
     fila.append(
       el("div", { class: "pista-gesto" }, [
         el("span", { class: "pista-responder", text: "Responder" }),
-        el("span", { class: "pista-reenviar", text: "Reenviar" }),
+        el("span", { class: "pista-reenviar", text: "Responder" }),
       ]),
       articulo,
     );
@@ -290,14 +231,16 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     let dx = 0;
     let horizontal = false;
     let activo = false;
+    let arrastro = false;
     articulo.addEventListener("pointerdown", (event) => {
       if (event.button != null && event.button !== 0) return;
-      if (event.target.closest("button, a, audio, input, textarea, img")) return;
+      if (event.target.closest("button, a, audio, input, textarea") && !event.target.closest(".abrir-foto")) return;
       origenX = event.clientX;
       origenY = event.clientY;
       dx = 0;
       horizontal = false;
       activo = true;
+      arrastro = false;
     });
     articulo.addEventListener("pointermove", (event) => {
       if (!activo) return;
@@ -310,6 +253,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
           return;
         }
         horizontal = true;
+        arrastro = true;
         articulo.setPointerCapture?.(event.pointerId);
       }
       dx = Math.max(-110, Math.min(110, mx));
@@ -319,8 +263,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     });
     const soltar = () => {
       if (!activo && !horizontal) return;
-      if (dx > 72) responderA(msg);
-      else if (dx < -72) reenviarMensaje(msg);
+      if (Math.abs(dx) > 72) responderA(msg);
       articulo.style.transform = "";
       fila.classList.remove("hacia-responder", "hacia-reenviar");
       activo = false;
@@ -329,6 +272,16 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     };
     articulo.addEventListener("pointerup", soltar);
     articulo.addEventListener("pointercancel", soltar);
+    articulo.addEventListener(
+      "click",
+      (event) => {
+        if (!arrastro) return;
+        event.preventDefault();
+        event.stopPropagation();
+        arrastro = false;
+      },
+      true,
+    );
     return fila;
   }
 
@@ -401,16 +354,6 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     }
     cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
     const acciones = [];
-    if (editandoId !== msg.id && msg.imagen_path && !voz) {
-      acciones.push(
-        el("button", {
-          type: "button",
-          class: "editar",
-          text: "Reenviar",
-          onclick: () => reenviarFoto(msg),
-        }),
-      );
-    }
     if (editandoId !== msg.id && puedeEditarMensaje(msg, empleado.id)) {
       acciones.push(
         el("button", {
@@ -655,18 +598,6 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     } finally {
       input.value = "";
       ultimaFoto = "";
-    }
-  }
-
-  async function reenviarFoto(msg) {
-    nota.textContent = "Abriendo foto…";
-    try {
-      if (!gente.length) gente = await listarEmpleados();
-      const blob = await bajarFoto(msg.imagen_path);
-      nota.textContent = "";
-      abrirEdicion(blob);
-    } catch (error) {
-      nota.textContent = error.message;
     }
   }
 
