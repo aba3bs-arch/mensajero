@@ -182,6 +182,13 @@ export async function enviarAudio(yo, clave, file) {
   return data;
 }
 
+export async function bajarFoto(path) {
+  if (!path || !supabase) throw new Error("No se pudo abrir la foto.");
+  const { data, error } = await supabase.storage.from("chat-fotos").download(path);
+  if (error || !data) throw new Error("No se pudo abrir la foto.");
+  return data;
+}
+
 export async function urlFoto(path) {
   if (!path || !supabase) return "";
   const cache = fotos.get(path);

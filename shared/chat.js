@@ -1,3 +1,5 @@
+import { textoPlano } from "./formato.js";
+
 export const MENSAJE_MAX = 2000;
 export const FOTO_HORAS = 24;
 export const PAGINA = 40;
@@ -29,7 +31,7 @@ export function perteneceAlChat(msg, yo, chatClave) {
 }
 
 export function vistaPrevia(texto) {
-  const limpio = String(texto ?? "").trim();
+  const limpio = textoPlano(texto).trim();
   if (limpio === "Nota de voz" || limpio === "Foto · Nota de voz") return "Nota de voz";
   return limpio || "Sin mensajes";
 }
