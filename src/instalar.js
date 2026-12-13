@@ -42,7 +42,7 @@ export async function pedirInstalacion() {
 }
 
 export function enlaceApk(clase) {
-  if (esIos()) return null;
+  if (!debeOfrecerApk({ ios: esIos(), enApp: enApp() })) return null;
   return el("a", {
     class: clase,
     href: "/3b-mensajeria.apk",
