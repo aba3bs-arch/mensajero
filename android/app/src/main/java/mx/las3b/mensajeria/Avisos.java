@@ -7,10 +7,12 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.BitmapFactory;
+import android.media.AudioAttributes;
+import android.net.Uri;
 import android.os.Build;
 
 final class Avisos {
-    static final String CANAL = "mensajes";
+    static final String CANAL = "mensajes-2";
     static final String CANAL_ESCUCHA = "escucha";
     static final String CANAL_LLAMADA = "llamadas-2";
     static final int MENSAJE = 7;
@@ -29,8 +31,11 @@ final class Avisos {
         NotificationChannel mensajes = new NotificationChannel(CANAL, "Mensajes", NotificationManager.IMPORTANCE_HIGH);
         mensajes.setShowBadge(true);
         mensajes.enableVibration(true);
+        mensajes.setVibrationPattern(new long[] {0, 180, 90, 180});
         mensajes.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        mensajes.setSound(tono(context), usoAviso());
         avisos.createNotificationChannel(mensajes);
+        avisos.deleteNotificationChannel("mensajes");
         NotificationChannel escucha = new NotificationChannel(CANAL_ESCUCHA, "Escucha", NotificationManager.IMPORTANCE_LOW);
         escucha.setShowBadge(false);
         escucha.setSound(null, null);
@@ -66,7 +71,8 @@ final class Avisos {
                 .setContentIntent(abrir(context, "/#/admin"))
                 .setColor(0xFFB80E28);
         if (Build.VERSION.SDK_INT < 26) {
-            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+            builder.setSound(tono(context));
+            builder.setDefaults(Notification.DEFAULT_VIBRATE);
         }
         avisos.notify(NIP, builder.build());
     }
@@ -135,11 +141,14 @@ final class Avisos {
                 .setNumber(total)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(repetido)
+                .setCategory(Notification.CATEGORY_MESSAGE)
                 .setContentIntent(abrir(context, ruta))
                 .setColor(0xFFB80E28);
         if (Build.VERSION.SDK_INT < 26) {
-            builder.setDefaults(Notification.DEFAULT_SOUND | Notification.DEFAULT_VIBRATE);
+            builder.setSound(tono(context));
+            builder.setDefaults(Notification.DEFAULT_VIBRATE);
         }
+        if (!repetido) avisos.cancel(MENSAJE);
         avisos.notify(MENSAJE, builder.build());
     }
 
@@ -159,6 +168,17 @@ final class Avisos {
         }
         if (Build.VERSION.SDK_INT < 26) builder.setPriority(Notification.PRIORITY_LOW);
         return builder.build();
+    }
+
+    static Uri tono(Context context) {
+        return Uri.parse("android.resource://" + context.getPackageName() + "/" + R.raw.alerta);
+    }
+
+    static AudioAttributes usoAviso() {
+        return new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
     }
 
     private static PendingIntent abrir(Context context, String destino) {

@@ -368,6 +368,99 @@ button:focus-visible, input:focus-visible {
   line-height: 1.15;
 }
 
+.deslizable {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.deslizable .burbuja {
+  z-index: 1;
+  touch-action: pan-y;
+  transition: transform 0.16s ease;
+}
+
+.pista-gesto {
+  position: absolute;
+  inset: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--rojo);
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.pista-gesto span { opacity: 0; }
+.hacia-responder .pista-responder,
+.hacia-reenviar .pista-reenviar { opacity: 1; }
+
+.cita {
+  border-left: 3px solid var(--rojo);
+  background: rgba(184, 14, 40, 0.08);
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+}
+
+.cita strong { display: block; color: var(--rojo); font-size: 12px; }
+.cita span { display: block; font-size: 13px; color: #5c564c; }
+
+.cita-pendiente {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border-left: 3px solid var(--rojo);
+  border-radius: 10px;
+  padding: 6px 8px;
+}
+
+.cita-pendiente[hidden] { display: none; }
+.cita-pendiente div { flex: 1; min-width: 0; }
+.cita-pendiente strong { display: block; color: var(--rojo); font-size: 12px; }
+.cita-pendiente p {
+  margin: 0;
+  color: #5c564c;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cita-quitar {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--rojo);
+  font-size: 22px;
+}
+
+.destinos {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(18, 8, 10, 0.45);
+}
+
+.destinos-caja {
+  width: min(100%, var(--ancho));
+  margin: 0 auto;
+  max-height: 70vh;
+  overflow: auto;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.destinos-caja strong { display: block; padding: 4px 14px 8px; }
+
 .quien { display: block; font-size: 13px; font-weight: 800; margin-bottom: 2px; color: var(--rojo); }
 .texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; font-size: 15px; }
 .burbuja time, .caduca {
@@ -493,12 +586,31 @@ button:focus-visible, input:focus-visible {
 
 .composer {
   display: flex;
-  flex-wrap: nowrap;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  align-items: flex-end;
   padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
   background: var(--chat);
 }
+
+.composer-linea,
+.composer-iconos {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.composer-iconos { padding: 2px 2px 0; }
+.composer-iconos[hidden] { display: none; }
+
+.mas-opciones .icono { transition: transform 0.15s ease; }
+.mas-opciones.abierto {
+  background: var(--rojo);
+  color: var(--oro);
+}
+.mas-opciones.abierto .icono { transform: rotate(45deg); }
+
+.composer .emojis { padding: 0; }
 
 .adjuntar {
   position: relative;

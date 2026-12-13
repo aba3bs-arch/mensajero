@@ -1,3 +1,4 @@
+import { leerCita } from "./cita.js";
 import { textoPlano } from "./formato.js";
 
 export const MENSAJE_MAX = 2000;
@@ -31,7 +32,9 @@ export function perteneceAlChat(msg, yo, chatClave) {
 }
 
 export function vistaPrevia(texto) {
-  const limpio = textoPlano(texto).trim();
+  const base = String(texto ?? "").replace(/^Foto · /, "");
+  const cita = leerCita(base);
+  const limpio = textoPlano(cita ? cita.respuesta || cita.texto : base).trim();
   if (limpio === "Nota de voz" || limpio === "Foto · Nota de voz") return "Nota de voz";
   return limpio || "Sin mensajes";
 }

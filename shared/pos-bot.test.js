@@ -31,4 +31,10 @@ describe("responderPos", () => {
   it("un saludo con pregunta responde la pregunta", () => {
     expect(responderPos("hola, cómo cobro").id).toBe("cobrar");
   });
+
+  it("usa el tutorial del POS cuando la pregunta es de ese tema", () => {
+    expect(responderPos("cómo cobro un servicio de luz").id).toBe("cobro-servicios-tesoreria");
+    expect(responderPos("cómo cancelo una venta en ruta").texto.startsWith("Según el tutorial")).toBe(true);
+    expect(responderPos("fondo de préstamos").id).toBe("fondo-prestamos-tesoreria");
+  });
 });
