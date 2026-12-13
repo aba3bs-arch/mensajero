@@ -453,6 +453,27 @@ button:focus-visible, input:focus-visible {
   font-size: 13px;
 }
 
+.sugerencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px 0;
+  background: var(--chat);
+}
+
+.sugerencia {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--rojo);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 1px 1px rgba(28, 20, 15, 0.12);
+}
+
 .composer {
   display: flex;
   flex-wrap: nowrap;
@@ -531,11 +552,21 @@ button:focus-visible, input:focus-visible {
   width: 48px;
   height: 48px;
   flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   border-radius: 50%;
   background: var(--rojo);
   color: var(--oro);
   font-size: 20px;
   box-shadow: 0 1px 2px rgba(28, 20, 15, 0.2);
+}
+
+.enviar .icono,
+.enviar .icono svg {
+  width: 22px;
+  height: 22px;
+  display: block;
 }
 
 .pin { padding: 0 12px 24px; gap: 12px; }

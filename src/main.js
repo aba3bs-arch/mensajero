@@ -9,6 +9,7 @@ import { prepararSonido, tocarAviso } from "./sonido.js";
 import { crearLlamadas } from "./llamada.js";
 import { pantallaAdmin } from "./screens/admin.js";
 import { pantallaAjustes } from "./screens/ajustes.js";
+import { pantallaAyudaPos } from "./screens/ayuda-pos.js";
 import { pantallaChat } from "./screens/chat.js";
 import { pantallaLista } from "./screens/lista.js";
 import { panelLlamada } from "./screens/panel-llamada.js";
@@ -47,6 +48,7 @@ function ruta() {
   if (hash.startsWith("#/chat/")) {
     return { nombre: "chat", clave: decodeURIComponent(hash.slice("#/chat/".length)) };
   }
+  if (hash === "#/ayuda-pos") return { nombre: "ayuda-pos" };
   if (hash === "#/admin") return { nombre: "admin" };
   if (hash === "#/ajustes") return { nombre: "ajustes" };
   return { nombre: "chats" };
@@ -68,6 +70,10 @@ function pintar() {
       document.body.classList.add("en-chat");
       app.classList.add("en-chat");
       vista = pantallaChat({ empleado, clave: actual.clave, onLlamar });
+    } else if (actual.nombre === "ayuda-pos") {
+      document.body.classList.add("en-chat");
+      app.classList.add("en-chat");
+      vista = pantallaAyudaPos();
     } else if (actual.nombre === "ajustes") {
       document.body.classList.add("en-app");
       app.classList.add("en-app");
