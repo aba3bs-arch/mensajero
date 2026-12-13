@@ -418,10 +418,10 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     if (editandoId === msg.id) return;
     cerrarMenu();
     const acciones = {
-      Reenviar: () => pedirCopia(msg, false),
+      Responder: () => responderA(msg),
       Editar: () => empezarEdicion(msg),
       Borrar: () => quitarMensaje(msg),
-      "Enviar a otro usuario": () => pedirCopia(msg, true),
+      Reenviar: () => pedirCopia(msg),
     };
     const opciones = opcionesDeMensaje(msg, empleado.id, empleado.admin).map((texto) => ({
       texto,
@@ -508,12 +508,12 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     nota.textContent = reenvio ? `Reenviado a ${nombre}.` : `Enviado a ${nombre}.`;
   }
 
-  async function pedirCopia(msg, soloUsuarios) {
+  async function pedirCopia(msg) {
     try {
       if (!gente.length) gente = await listarEmpleados();
-      const destino = await elegirDestino(soloUsuarios ? "Enviar a otro usuario" : "Reenviar a", soloUsuarios);
+      const destino = await elegirDestino("Reenviar a", true);
       if (!destino || cancelado) return;
-      await copiarMensaje(msg, destino, !soloUsuarios);
+      await copiarMensaje(msg, destino, true);
     } catch (error) {
       nota.textContent = error.message;
     }

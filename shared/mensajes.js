@@ -10,10 +10,10 @@ export function puedeBorrarMensaje(msg, yo, admin) {
 }
 
 export function opcionesDeMensaje(msg, yo, admin) {
-  const lista = ["Reenviar"];
+  const lista = ["Responder"];
   if (puedeEditarMensaje(msg, yo)) lista.push("Editar");
   if (puedeBorrarMensaje(msg, yo, admin)) lista.push("Borrar");
-  lista.push("Enviar a otro usuario");
+  lista.push("Reenviar");
   return lista;
 }
 
