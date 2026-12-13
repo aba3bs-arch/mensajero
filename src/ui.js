@@ -74,19 +74,26 @@ export function ponerCuentaChats(nav, total) {
   badge.textContent = n > 99 ? "99+" : String(n);
 }
 
+function botonVolver() {
+  const boton = el("button", {
+    type: "button",
+    class: "volver",
+    title: "Volver a chats",
+    "aria-label": "Volver a chats",
+    onclick: () => {
+      location.hash = "#/chats";
+    },
+  });
+  boton.innerHTML =
+    '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M14.8 5.2 8 12l6.8 6.8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return boton;
+}
+
 export function cabeceraChat(titulo, subtitulo, marca, extra) {
   return el("header", { class: "cabecera-chat" }, [
     marca || null,
     el("div", { class: "cabecera-fila" }, [
-      el("button", {
-        type: "button",
-        class: "volver",
-        title: "Volver a chats",
-        onclick: () => {
-          location.hash = "#/chats";
-        },
-        text: "←",
-      }),
+      botonVolver(),
       el("div", { class: "titulos" }, [el("h1", { text: titulo }), el("p", { text: subtitulo })]),
       el("div", { class: "acciones-chat" }, [extra || null, enlaceApk("descargar-apk")]),
     ]),

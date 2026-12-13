@@ -83,6 +83,28 @@ button:focus-visible, input:focus-visible {
   min-width: 0;
 }
 
+.volver {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--oro);
+  display: grid;
+  place-items: center;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.volver svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+
 .marca { width: 100%; }
 
 .amconnected {
