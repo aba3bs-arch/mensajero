@@ -7,7 +7,7 @@ export function crearVideoMensaje({ src, poster }) {
   const video = el("video", { src, poster: poster || "", preload: "metadata" });
   video.setAttribute("playsinline", "");
   video.setAttribute("webkit-playsinline", "");
-  const tiempo = el("span", { class: "video-tiempo", text: "0:08" });
+  const tiempo = el("span", { class: "video-tiempo", text: "0:00" });
   const avance = el("span");
   const play = el("span", { class: "video-play", "aria-hidden": "true" });
   play.innerHTML = ICONO_PLAY;

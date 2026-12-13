@@ -2,6 +2,8 @@ import { avisarCanalNip, esperarPin, estado, entrar, primeraVez, solicitarPin } 
 import { nombreSolicitud } from "../../shared/mensajes.js";
 import { el } from "../dom.js";
 import { tarjetaInstalar } from "../instalar.js";
+import { crearVideoMensaje } from "../video-msg.js";
+import { TUTORIALES } from "../../shared/tutoriales-chat.js";
 import { prepararSonido } from "../sonido.js";
 import { validarPin, PIN_LONGITUD } from "../../shared/pin.js";
 
@@ -15,6 +17,7 @@ const TECLAS = [
 export function pantallaPin({ onEntra }) {
   const root = el("section", { class: "pin" });
   const instalar = tarjetaInstalar();
+  const leccion = franjaTutoriales();
   let buffer = "";
   let ocupado = false;
   let modo = "cargando";
@@ -46,6 +49,7 @@ export function pantallaPin({ onEntra }) {
           class: "nota",
           text: "No se alcanzó el servidor. En local usa netlify dev. En Netlify revisa las variables de entorno.",
         }),
+        leccion,
         instalar,
       );
       return;
@@ -66,7 +70,26 @@ export function pantallaPin({ onEntra }) {
     else if (modo === "solicitud") root.append(formularioSolicitud());
     else if (modo === "esperando" || modo === "nip") root.append(pantallaNip());
     else if (modo === "pin") root.append(teclado());
+    if (modo === "pin" || modo === "solicitud" || modo === "esperando" || modo === "nip") {
+      root.append(leccion);
+    }
     root.append(instalar);
+  }
+
+  function franjaTutoriales() {
+    return el("div", { class: "pin-leccion" }, [
+      el("p", { class: "pin-leccion-titulo", text: "Mira cómo entrar" }),
+      el(
+        "div",
+        { class: "pin-tutoriales" },
+        TUTORIALES.map((item) =>
+          el("article", { class: "burbuja con-video" }, [
+            crearVideoMensaje({ src: item.video, poster: item.poster }),
+            el("p", { class: "texto", text: item.mensaje }),
+          ]),
+        ),
+      ),
+    ]);
   }
 
   function lcd() {

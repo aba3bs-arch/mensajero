@@ -963,6 +963,29 @@ button:focus-visible, input:focus-visible {
 
 .pin .instalar { margin: 0; }
 
+.pin-leccion { display: flex; flex-direction: column; gap: 6px; }
+
+.pin-leccion-titulo { margin: 0; font-size: 13px; font-weight: 800; color: #5c564c; }
+
+.pin-tutoriales {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  margin: 0 -12px;
+  padding: 0 12px 4px;
+}
+
+.pin-tutoriales .burbuja.con-video {
+  flex: 0 0 84%;
+  max-width: none;
+  scroll-snap-align: start;
+}
+
+.pin-tutoriales .video-msg video { max-height: 220px; }
+
+.pin-tutoriales .texto { margin: 0; font-size: 13px; font-weight: 700; }
+
 .instalar[hidden] { display: none; }
 
 .instalar strong { font-size: 15px; }
