@@ -43,20 +43,22 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   const fotoNombre = el("span", { class: "foto-nombre" });
   const previa = el("img", { class: "foto-previa", alt: "Foto por enviar" });
   previa.hidden = true;
-  const enviar = el("button", { type: "submit", class: "enviar", text: "➤", title: "Enviar" });
+  const enviar = el("button", { type: "submit", class: "enviar", title: "Enviar", "aria-label": "Enviar" });
+  enviar.append(icono(ICONO_ENVIAR));
   const vozBtn = el("button", {
     type: "button",
     class: "adjuntar voz",
     title: "Grabar una nota de voz. Se borra en 24 h",
-    text: "Voz",
+    "aria-label": "Nota de voz",
   });
+  vozBtn.append(icono(ICONO_VOZ));
   const form = el("form", { class: "composer" }, [
-    el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h" }, [
-      el("span", { text: "Cámara" }),
+    el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h", "aria-label": "Cámara" }, [
+      icono(ICONO_CAMARA),
       camara,
     ]),
-    el("label", { class: "adjuntar", title: "Elegir una foto de la galería. Se borra en 24 h" }, [
-      el("span", { text: "Foto" }),
+    el("label", { class: "adjuntar", title: "Elegir una foto de la galería. Se borra en 24 h", "aria-label": "Foto" }, [
+      icono(ICONO_FOTO),
       archivo,
     ]),
     vozBtn,
@@ -520,3 +522,18 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     },
   };
 }
+
+function icono(dibujo) {
+  const nodo = el("span", { class: "icono", "aria-hidden": "true" });
+  nodo.innerHTML = dibujo;
+  return nodo;
+}
+
+const ICONO_CAMARA =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>';
+const ICONO_FOTO =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m7 16 3.2-3.2L13.5 16l2-2L18 16"/></svg>';
+const ICONO_VOZ =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3"/></svg>';
+const ICONO_ENVIAR =
+  '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 11.5 21 3l-7.2 18-2.3-7.5L3 11.5z"/></svg>';
