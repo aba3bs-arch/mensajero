@@ -4,6 +4,7 @@ import {
   mensajeParaGuardar,
   claveSolicitud,
   nombreSolicitud,
+  opcionesDeMensaje,
   puedeBorrarMensaje,
   puedeEditarMensaje,
   solicitudesSinVer,
@@ -23,6 +24,9 @@ describe("mensajes propios", () => {
     expect(puedeBorrarMensaje(mio, YO, false)).toBe(true);
     expect(puedeBorrarMensaje(ajeno, YO, false)).toBe(false);
     expect(puedeBorrarMensaje(ajeno, YO, true)).toBe(true);
+    expect(opcionesDeMensaje(mio, YO, false)).toEqual(["Reenviar", "Editar", "Borrar", "Enviar a otro usuario"]);
+    expect(opcionesDeMensaje(ajeno, YO, false)).toEqual(["Reenviar", "Enviar a otro usuario"]);
+    expect(opcionesDeMensaje(ajeno, YO, true)).toEqual(["Reenviar", "Borrar", "Enviar a otro usuario"]);
   });
 
   it("acepta un nombre para pedir NIP y rechaza uno vacío", () => {
