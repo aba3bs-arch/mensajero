@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claveChatValida, expiraFotoIso, perteneceAlChat, vistaPrevia } from "./chat.js";
+import { claveChatValida, destinosDeCopia, expiraFotoIso, perteneceAlChat, vistaPrevia } from "./chat.js";
 
 const YO = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTRO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -28,6 +28,28 @@ describe("perteneceAlChat", () => {
     expect(claveChatValida(YO)).toBe(true);
     expect(claveChatValida("Andrés")).toBe(false);
     expect(perteneceAlChat({ destinatario_id: null }, YO, "Andrés")).toBe(false);
+  });
+});
+
+describe("destinosDeCopia", () => {
+  const lista = [
+    { clave: "general", nombre: "Chat general" },
+    { clave: OTRO, nombre: "Ana" },
+    { clave: AJENO, nombre: "Luis" },
+  ];
+
+  it("reenviar incluye el general y deja fuera el chat abierto", () => {
+    expect(destinosDeCopia(lista, { claveActual: OTRO, soloUsuarios: false }).map((item) => item.clave)).toEqual([
+      "general",
+      AJENO,
+    ]);
+  });
+
+  it("enviar a otro usuario deja fuera el general y el chat abierto", () => {
+    expect(destinosDeCopia(lista, { claveActual: "general", soloUsuarios: true }).map((item) => item.nombre)).toEqual([
+      "Ana",
+      "Luis",
+    ]);
   });
 });
 

@@ -5,18 +5,20 @@ import {
   enviarAudio,
   enviarFoto,
   enviarTexto,
+  bajarFoto,
   listarEmpleados,
   marcarLeido,
   mensajesDe,
   urlFoto,
 } from "../api.js";
 import { esNotaDeVoz } from "../../shared/ajustes.js";
-import { errorAlEditar, mensajeParaGuardar, puedeBorrarMensaje, puedeEditarMensaje } from "../../shared/mensajes.js";
-import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../shared/chat.js";
+import { errorAlEditar, mensajeParaGuardar, opcionesDeMensaje } from "../../shared/mensajes.js";
+import { MENSAJE_MAX, PAGINA, claveChatValida, destinosDeCopia, perteneceAlChat } from "../../shared/chat.js";
 import { leerCita, mensajeConCita } from "../../shared/cita.js";
 import { esSoloEmoji } from "../../shared/formato.js";
 import { textoPresencia } from "../../shared/presencia.js";
 import { crearGrabacion } from "../audio.js";
+import { alternarNota, crearNotaVoz } from "../nota-voz.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
 import { EMOJIS } from "../emojis.js";
 import { abrirEditorFoto, cerrarEditor } from "../editor-foto.js";
@@ -35,6 +37,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   const hilo = el("div", { class: "hilo" });
+  hilo.addEventListener("scroll", () => cerrarMenu(), { passive: true });
   const nota = el("p", { class: "nota" });
   const texto = el("input", {
     type: "text",
@@ -144,6 +147,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   async function pintar() {
+    cerrarMenu();
     const previo = hilo.scrollHeight;
     const anclado = hilo.scrollTop;
     hilo.replaceChildren();
@@ -232,15 +236,31 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     let horizontal = false;
     let activo = false;
     let arrastro = false;
+    let objetivo = null;
+    let esperaMenu = 0;
+    const limpiarEspera = () => {
+      if (!esperaMenu) return;
+      window.clearTimeout(esperaMenu);
+      esperaMenu = 0;
+    };
     articulo.addEventListener("pointerdown", (event) => {
       if (event.button != null && event.button !== 0) return;
-      if (event.target.closest("button, a, audio, input, textarea") && !event.target.closest(".abrir-foto")) return;
+      if (event.target.closest("button, a, audio, input, textarea") && !event.target.closest(".abrir-foto, .nota-voz")) return;
       origenX = event.clientX;
       origenY = event.clientY;
       dx = 0;
       horizontal = false;
       activo = true;
       arrastro = false;
+      objetivo = event.target;
+      limpiarEspera();
+      if (articulo.querySelector(".nota-voz")) {
+        esperaMenu = window.setTimeout(() => {
+          esperaMenu = 0;
+          arrastro = true;
+          abrirMenu(msg, articulo);
+        }, 450);
+      }
     });
     articulo.addEventListener("pointermove", (event) => {
       if (!activo) return;
@@ -248,6 +268,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       const my = event.clientY - origenY;
       if (!horizontal) {
         if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+        limpiarEspera();
         if (Math.abs(my) > Math.abs(mx)) {
           activo = false;
           return;
@@ -262,8 +283,16 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       fila.classList.toggle("hacia-reenviar", dx < -28);
     });
     const soltar = () => {
+      limpiarEspera();
       if (!activo && !horizontal) return;
+      const toque = !arrastro && Math.abs(dx) < 16;
+      const notaVoz = articulo.querySelector(".nota-voz audio");
       if (Math.abs(dx) > 72) responderA(msg);
+      else if (toque && notaVoz && objetivo && !objetivo.closest("input, textarea, a")) {
+        alternarNota(notaVoz, root, () => {
+          nota.textContent = "No se pudo reproducir la nota.";
+        });
+      } else if (toque && objetivo && !objetivo.closest(".abrir-foto, audio, input, textarea, a, button")) abrirMenu(msg, articulo);
       articulo.style.transform = "";
       fila.classList.remove("hacia-responder", "hacia-reenviar");
       activo = false;
@@ -295,7 +324,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     if (msg.imagen_path) {
       const src = await urlFoto(msg.imagen_path);
       if (src && voz) {
-        cuerpo.push(el("audio", { src, controls: true, preload: "metadata" }));
+        cuerpo.push(crearNotaVoz(src));
         cuerpo.push(el("span", { class: "caduca", text: "Nota de voz · 24 h" }));
       } else if (src) {
         cuerpo.push(
@@ -353,38 +382,141 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       );
     }
     cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
-    const acciones = [];
-    if (editandoId !== msg.id && puedeEditarMensaje(msg, empleado.id)) {
-      acciones.push(
-        el("button", {
-          type: "button",
-          class: "editar",
-          text: "Editar",
-          onclick: () => {
-            editandoId = msg.id;
-            const escritoMsg = String(msg.mensaje || "").trim();
-            const previa = leerCita(escritoMsg);
-            const base = previa ? previa.respuesta : escritoMsg;
-            borrador = esNotaDeVoz(msg.imagen_path) && base.trim() === "Nota de voz" ? "" : base;
-            pintar().then(() => root.querySelector(".edicion")?.focus());
-          },
-        }),
-      );
-    }
-    if (editandoId !== msg.id && puedeBorrarMensaje(msg, empleado.id, empleado.admin)) {
-      acciones.push(
-        el("button", {
-          type: "button",
-          class: "borrar",
-          text: "Borrar",
-          onclick: () => quitarMensaje(msg),
-        }),
-      );
-    }
-    if (acciones.length) cuerpo.push(el("div", { class: "acciones-msg" }, acciones));
     const solo = !msg.imagen_path && !voz && !citada && esSoloEmoji(visible);
     const clase = [propio ? "burbuja propia" : "burbuja", solo ? "solo-emoji" : ""].filter(Boolean).join(" ");
     return envolverDeslizable(msg, el("article", { class: clase }, cuerpo));
+  }
+
+  let menuAbierto = null;
+
+  function cerrarMenu() {
+    menuAbierto?.remove();
+    menuAbierto = null;
+    document.removeEventListener("pointerdown", alPulsarFuera);
+    document.removeEventListener("keydown", alEscapeMenu);
+  }
+
+  function alPulsarFuera(event) {
+    if (event.target.closest(".menu-msg")) return;
+    cerrarMenu();
+  }
+
+  function alEscapeMenu(event) {
+    if (event.key === "Escape") cerrarMenu();
+  }
+
+  function empezarEdicion(msg) {
+    editandoId = msg.id;
+    const escritoMsg = String(msg.mensaje || "").trim();
+    const previa = leerCita(escritoMsg);
+    const base = previa ? previa.respuesta : escritoMsg;
+    borrador = esNotaDeVoz(msg.imagen_path) && base.trim() === "Nota de voz" ? "" : base;
+    pintar().then(() => root.querySelector(".edicion")?.focus());
+  }
+
+  function abrirMenu(msg, articulo) {
+    if (editandoId === msg.id) return;
+    cerrarMenu();
+    const acciones = {
+      Reenviar: () => pedirCopia(msg, false),
+      Editar: () => empezarEdicion(msg),
+      Borrar: () => quitarMensaje(msg),
+      "Enviar a otro usuario": () => pedirCopia(msg, true),
+    };
+    const opciones = opcionesDeMensaje(msg, empleado.id, empleado.admin).map((texto) => ({
+      texto,
+      peligro: texto === "Borrar",
+      accion: acciones[texto],
+    }));
+    const menu = el(
+      "div",
+      { class: "menu-msg", role: "menu" },
+      opciones.map((opcion) =>
+        el("button", {
+          type: "button",
+          class: opcion.peligro ? "peligro" : "",
+          role: "menuitem",
+          text: opcion.texto,
+          onclick: () => {
+            cerrarMenu();
+            opcion.accion();
+          },
+        }),
+      ),
+    );
+    document.body.append(menu);
+    const rect = articulo.getBoundingClientRect();
+    const ancho = menu.offsetWidth;
+    const alto = menu.offsetHeight;
+    let arriba = rect.bottom + 6;
+    if (arriba + alto > window.innerHeight - 8) arriba = Math.max(8, rect.top - alto - 6);
+    let izquierda = rect.left;
+    if (izquierda + ancho > window.innerWidth - 8) izquierda = window.innerWidth - ancho - 8;
+    if (izquierda < 8) izquierda = 8;
+    menu.style.top = `${arriba}px`;
+    menu.style.left = `${izquierda}px`;
+    menuAbierto = menu;
+    document.addEventListener("pointerdown", alPulsarFuera);
+    document.addEventListener("keydown", alEscapeMenu);
+  }
+
+  function elegirDestino(titulo, soloUsuarios) {
+    const opciones = destinosDeCopia(listaDestinos(), { claveActual: clave, soloUsuarios });
+    return new Promise((resolve) => {
+      const fondo = el("div", { class: "destinos", role: "dialog", "aria-label": titulo });
+      const cerrar = (valor) => {
+        fondo.remove();
+        resolve(valor);
+      };
+      const filas = opciones.length
+        ? opciones.map((destino) =>
+            el("button", {
+              type: "button",
+              class: "editor-destino",
+              text: destino.nombre,
+              onclick: () => cerrar(destino.clave),
+            }),
+          )
+        : [el("p", { class: "vacio", text: soloUsuarios ? "No hay otro usuario." : "No hay otro chat." })];
+      fondo.append(
+        el("div", { class: "destinos-caja" }, [
+          el("strong", { text: titulo }),
+          ...filas,
+          el("button", { type: "button", class: "editor-otro", text: "Cancelar", onclick: () => cerrar("") }),
+        ]),
+      );
+      fondo.addEventListener("click", (event) => {
+        if (event.target === fondo) cerrar("");
+      });
+      document.body.append(fondo);
+    });
+  }
+
+  async function copiarMensaje(msg, destino, reenvio) {
+    if (msg.imagen_path && esNotaDeVoz(msg.imagen_path)) {
+      const blob = await bajarFoto(msg.imagen_path);
+      const tipo = blob.type || "audio/webm";
+      const ext = tipo.includes("mp4") ? "mp4" : "webm";
+      await enviarAudio(empleado.id, destino, new File([blob], `voz.${ext}`, { type: tipo }));
+    } else if (msg.imagen_path) {
+      const blob = await bajarFoto(msg.imagen_path);
+      await publicarFoto(new File([blob], "foto.jpg", { type: blob.type || "image/jpeg" }), destino, msg.mensaje || "", false);
+    } else {
+      await enviarTexto(empleado.id, destino, msg.mensaje || "");
+    }
+    const nombre = destino === "general" ? "el chat general" : gente.find((persona) => persona.id === destino)?.nombre || "el chat";
+    nota.textContent = reenvio ? `Reenviado a ${nombre}.` : `Enviado a ${nombre}.`;
+  }
+
+  async function pedirCopia(msg, soloUsuarios) {
+    try {
+      if (!gente.length) gente = await listarEmpleados();
+      const destino = await elegirDestino(soloUsuarios ? "Enviar a otro usuario" : "Reenviar a", soloUsuarios);
+      if (!destino || cancelado) return;
+      await copiarMensaje(msg, destino, !soloUsuarios);
+    } catch (error) {
+      nota.textContent = error.message;
+    }
   }
 
   async function quitarMensaje(msg) {
@@ -726,6 +858,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       grabacion = null;
       cerrarEditor();
       cerrarFoto();
+      cerrarMenu();
       marca.detener();
       dejarMarcaPresencia();
       dejar();

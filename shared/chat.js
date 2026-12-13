@@ -31,6 +31,14 @@ export function perteneceAlChat(msg, yo, chatClave) {
   );
 }
 
+export function destinosDeCopia(lista, { claveActual, soloUsuarios }) {
+  return (lista || []).filter((destino) => {
+    if (!destino?.clave || destino.clave === claveActual) return false;
+    if (soloUsuarios && destino.clave === "general") return false;
+    return true;
+  });
+}
+
 export function vistaPrevia(texto) {
   const base = String(texto ?? "").replace(/^Foto · /, "");
   const cita = leerCita(base);

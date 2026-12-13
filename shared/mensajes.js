@@ -9,6 +9,14 @@ export function puedeBorrarMensaje(msg, yo, admin) {
   return Boolean(admin) || msg.remitente_id === yo;
 }
 
+export function opcionesDeMensaje(msg, yo, admin) {
+  const lista = ["Reenviar"];
+  if (puedeEditarMensaje(msg, yo)) lista.push("Editar");
+  if (puedeBorrarMensaje(msg, yo, admin)) lista.push("Borrar");
+  lista.push("Enviar a otro usuario");
+  return lista;
+}
+
 export function nombreSolicitud(nombre) {
   const limpio = String(nombre ?? "").trim().replace(/\s+/g, " ");
   if (limpio.length < 2 || limpio.length > 80) return "";
