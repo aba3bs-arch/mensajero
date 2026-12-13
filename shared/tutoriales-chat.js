@@ -1,21 +1,27 @@
 export const TUTORIALES = [
   {
-    id: "tutorial-enviar",
-    video: "/tutoriales/enviar.mp4",
-    poster: "/tutoriales/enviar.jpg",
-    mensaje: "Escribe y toca enviar.",
+    id: "tutorial-nip",
+    video: "/tutoriales/nip.mp4",
+    poster: "/tutoriales/nip.jpg",
+    mensaje: "Pide tu NIP y entra con el PIN.",
+  },
+  {
+    id: "tutorial-instalar",
+    video: "/tutoriales/instalar.mp4",
+    poster: "/tutoriales/instalar.jpg",
+    mensaje: "Descarga la app en el celular.",
+  },
+  {
+    id: "tutorial-fotos",
+    video: "/tutoriales/fotos.mp4",
+    poster: "/tutoriales/fotos.jpg",
+    mensaje: "Escribe, manda fotos y notas de voz.",
   },
   {
     id: "tutorial-responder",
     video: "/tutoriales/responder.mp4",
     poster: "/tutoriales/responder.jpg",
-    mensaje: "Desliza el mensaje para responder.",
-  },
-  {
-    id: "tutorial-mas",
-    video: "/tutoriales/mas.mp4",
-    poster: "/tutoriales/mas.jpg",
-    mensaje: "Toca + para cámara, foto o nota de voz.",
+    mensaje: "Desliza para responder, o deja presionado.",
   },
 ];
 

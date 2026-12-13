@@ -176,7 +176,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
 
   function tutorialVisto() {
     try {
-      return localStorage.getItem("3b-tutorial-visto") === "1";
+      return localStorage.getItem("3b-tutorial-visto-2") === "1";
     } catch {
       return true;
     }
@@ -184,7 +184,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
 
   function marcarTutorialVisto() {
     try {
-      localStorage.setItem("3b-tutorial-visto", "1");
+      localStorage.setItem("3b-tutorial-visto-2", "1");
     } catch {
       /* El celular no guardó que ya vio el tutorial. */
     }
