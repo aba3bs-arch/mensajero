@@ -41,6 +41,7 @@ export function pantallaLista({ empleado, onSalir }) {
     if (cancelado || turno !== generacion) return;
     lista.replaceChildren();
     ponerCuentaChats(tabs, totalNoLeidos(filas));
+    lista.append(filaAyudaPos());
     if (!orden.length) {
       lista.append(el("p", { class: "vacio", text: "No hay más empleados activos." }));
       return;
@@ -140,6 +141,26 @@ export function pantallaLista({ empleado, onSalir }) {
       dejar();
     },
   };
+}
+
+function filaAyudaPos() {
+  return el(
+    "button",
+    {
+      type: "button",
+      class: "fila",
+      onclick: () => {
+        location.hash = "#/ayuda-pos";
+      },
+    },
+    [
+      el("span", { class: "avatar-caja" }, [el("span", { class: "avatar", text: "POS" })]),
+      el("span", { class: "fila-cuerpo" }, [
+        el("span", { class: "fila-top" }, [el("span", { class: "fila-nombre" }, [el("strong", { text: "Ayuda POS" })])]),
+        el("span", { class: "fila-bajo" }, [el("span", { text: "Pregúntame cómo usar el punto de venta" })]),
+      ]),
+    ],
+  );
 }
 
 function iniciales(nombre) {
