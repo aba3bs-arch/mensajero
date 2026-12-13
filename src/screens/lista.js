@@ -1,4 +1,5 @@
-import { escucharMensajes, limpiarExpirados, resumen, urlsAvatares } from "../api.js";
+import { escucharMensajes, limpiarExpirados, listarEmpleados, resumen, urlsAvatares } from "../api.js";
+import { chatsVisibles, empleadoVisible } from "../../shared/admins-aviso.js";
 import { totalNoLeidos } from "../../shared/avisos.js";
 import { esUuid, vistaPrevia } from "../../shared/chat.js";
 import { formatHora } from "../../shared/hora.js";
@@ -22,6 +23,11 @@ export function pantallaLista({ empleado, onSalir }) {
   ]);
   let cancelado = false;
   let timer = 0;
+  let permitidos = null;
+
+  function cuentaLinea() {
+    return cuantosEnLinea(permitidos);
+  }
 
   let generacion = 0;
 
@@ -53,7 +59,7 @@ export function pantallaLista({ empleado, onSalir }) {
       const persona = esUuid(fila.chat_clave);
       if (src) avatar.append(el("img", { src, alt: "" }));
       else avatar.textContent = fila.chat_clave === "general" ? "3B" : iniciales(fila.titulo);
-      const enGeneral = textoPresencia({ general: true, cuantos: cuantosEnLinea() });
+      const enGeneral = textoPresencia({ general: true, cuantos: cuentaLinea() });
       lista.append(
         el(
           "button",
@@ -78,7 +84,7 @@ export function pantallaLista({ empleado, onSalir }) {
                     ? null
                     : el("span", {
                         class: "en-linea-general",
-                        hidden: cuantosEnLinea() === 0,
+                        hidden: cuentaLinea() === 0,
                         text: enGeneral,
                       }),
                 ]),
@@ -97,10 +103,13 @@ export function pantallaLista({ empleado, onSalir }) {
 
   async function cargar() {
     try {
-      const filas = await resumen();
+      const [filas, gente] = await Promise.all([resumen(), listarEmpleados().catch(() => null)]);
+      if (gente) {
+        permitidos = new Set(gente.filter((persona) => empleadoVisible(empleado, persona)).map((persona) => persona.id));
+      }
       if (!cancelado) {
         nota.textContent = "";
-        pintarFilas(filas);
+        pintarFilas(chatsVisibles(filas, empleado.nombre));
       }
     } catch (error) {
       if (!cancelado) nota.textContent = error.message;
@@ -114,7 +123,7 @@ export function pantallaLista({ empleado, onSalir }) {
     }
     const general = lista.querySelector(".en-linea-general");
     if (!general) return;
-    const n = cuantosEnLinea();
+    const n = cuentaLinea();
     general.hidden = n === 0;
     general.textContent = textoPresencia({ general: true, cuantos: n });
   }

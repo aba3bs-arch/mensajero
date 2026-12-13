@@ -1,0 +1,40 @@
+const CLAVES = new Set(["ABB", "FJBB", "JLBB"]);
+
+export function claveAdmin(nombre) {
+  return String(nombre ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase();
+}
+
+export function esAdminAviso(nombre) {
+  return CLAVES.has(claveAdmin(nombre));
+}
+
+export function empleadoVisible(yo, otro) {
+  if (!otro) return false;
+  if (yo?.id && otro.id === yo.id) return true;
+  if (esAdminAviso(yo?.nombre)) return true;
+  return !esAdminAviso(otro.nombre);
+}
+
+export function nombreEnGeneral({ yo, remitenteId, nombreRemitente }) {
+  if (remitenteId && remitenteId === yo?.id) return yo?.nombre || "Tú";
+  if (esAdminAviso(yo?.nombre)) return nombreRemitente || "Empleado";
+  if (!nombreRemitente || esAdminAviso(nombreRemitente)) return "Aviso";
+  return nombreRemitente;
+}
+
+export function chatsVisibles(filas, nombreYo) {
+  const lista = filas ?? [];
+  if (esAdminAviso(nombreYo)) return lista;
+  return lista.filter((fila) => fila?.chat_clave === "general" || !esAdminAviso(fila?.titulo));
+}
+
+export function puedeResponderles({ yo, remitenteId, nombreRemitente }) {
+  if (!remitenteId || remitenteId === yo?.id) return true;
+  if (esAdminAviso(yo?.nombre)) return true;
+  if (!nombreRemitente || esAdminAviso(nombreRemitente)) return false;
+  return true;
+}

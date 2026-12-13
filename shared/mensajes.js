@@ -9,8 +9,9 @@ export function puedeBorrarMensaje(msg, yo, admin) {
   return Boolean(admin) || msg.remitente_id === yo;
 }
 
-export function opcionesDeMensaje(msg, yo, admin) {
-  const lista = ["Responder"];
+export function opcionesDeMensaje(msg, yo, admin, { responder = true } = {}) {
+  const lista = [];
+  if (responder) lista.push("Responder");
   if (puedeEditarMensaje(msg, yo)) lista.push("Editar");
   if (puedeBorrarMensaje(msg, yo, admin)) lista.push("Borrar");
   lista.push("Reenviar");

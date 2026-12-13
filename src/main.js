@@ -1,4 +1,5 @@
 import { cerrarSesion, escucharMensajes, limpiarExpirados, miFicha, resumen, supabase, supabaseConfigurado } from "./api.js";
+import { chatsVisibles } from "../shared/admins-aviso.js";
 import { claveDelMensaje, debeAvisarConteo, debeMantenerEscucha, debeSonar, mensajeEsParaMi, pantallaVisible, resumenAviso, tituloConBadge } from "../shared/avisos.js";
 import { debeAvisarLlamada } from "../shared/llamada.js";
 import { claveChatValida } from "../shared/chat.js";
@@ -235,7 +236,7 @@ function vigilarAvisos() {
   async function actualizar(porMensaje) {
     if (cancelado || !empleado) return;
     try {
-      const aviso = resumenAviso(await resumen());
+      const aviso = resumenAviso(chatsVisibles(await resumen(), empleado.nombre));
       if (cancelado) return;
       document.title = tituloConBadge(aviso.total);
       await ponerBadge(aviso.total);

@@ -27,6 +27,7 @@ describe("mensajes propios", () => {
     expect(opcionesDeMensaje(mio, YO, false)).toEqual(["Responder", "Editar", "Borrar", "Reenviar"]);
     expect(opcionesDeMensaje(ajeno, YO, false)).toEqual(["Responder", "Reenviar"]);
     expect(opcionesDeMensaje(ajeno, YO, true)).toEqual(["Responder", "Borrar", "Reenviar"]);
+    expect(opcionesDeMensaje(ajeno, YO, false, { responder: false })).toEqual(["Reenviar"]);
   });
 
   it("acepta un nombre para pedir NIP y rechaza uno vacío", () => {

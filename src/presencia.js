@@ -19,9 +19,13 @@ export function estaEnLinea(id) {
   return Boolean(id) && id !== yo && ids.has(id);
 }
 
-export function cuantosEnLinea() {
+export function cuantosEnLinea(permitidos) {
   let total = 0;
-  for (const id of ids) if (id !== yo) total += 1;
+  for (const id of ids) {
+    if (id === yo) continue;
+    if (permitidos && !permitidos.has(id)) continue;
+    total += 1;
+  }
   return total;
 }
 
