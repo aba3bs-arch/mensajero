@@ -5,6 +5,7 @@ import {
   enviarAudio,
   enviarFoto,
   enviarTexto,
+  bajarFoto,
   listarEmpleados,
   marcarLeido,
   mensajesDe,
@@ -16,7 +17,10 @@ import { MENSAJE_MAX, PAGINA, claveChatValida, perteneceAlChat } from "../../sha
 import { textoPresencia } from "../../shared/presencia.js";
 import { crearGrabacion } from "../audio.js";
 import { formatReloj, lineasDeFecha } from "../../shared/hora.js";
+import { EMOJIS } from "../emojis.js";
+import { abrirEditorFoto, cerrarEditor } from "../editor-foto.js";
 import { opcionesFoto, prepararFoto } from "../foto.js";
+import { nodoTexto } from "../texto.js";
 import { el } from "../dom.js";
 import { animarAmconnected } from "../amconnected.js";
 import { alCambiarPresencia, cuantosEnLinea, estaEnLinea } from "../presencia.js";
@@ -40,9 +44,6 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   });
   const camara = el("input", opcionesFoto(true));
   const archivo = el("input", opcionesFoto(false));
-  const fotoNombre = el("span", { class: "foto-nombre" });
-  const previa = el("img", { class: "foto-previa", alt: "Foto por enviar" });
-  previa.hidden = true;
   const enviar = el("button", { type: "submit", class: "enviar", title: "Enviar", "aria-label": "Enviar" });
   enviar.append(icono(ICONO_ENVIAR));
   const vozBtn = el("button", {
@@ -52,6 +53,24 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     "aria-label": "Nota de voz",
   });
   vozBtn.append(icono(ICONO_VOZ));
+  const emojiBtn = el("button", {
+    type: "button",
+    class: "adjuntar",
+    title: "Emojis",
+    "aria-label": "Emojis",
+  });
+  emojiBtn.append(icono(ICONO_EMOJI));
+  const panelEmojis = el("div", { class: "emojis", hidden: true }, [
+    el("p", { class: "pista-formato", text: '*negrita*   "amarillo"   _cursiva_   ~tachado~' }),
+    ...EMOJIS.map((signo) =>
+      el("button", {
+        type: "button",
+        class: "emoji",
+        text: signo,
+        onclick: () => insertarEnMensaje(signo),
+      }),
+    ),
+  ]);
   const form = el("form", { class: "composer" }, [
     el("label", { class: "adjuntar camara", title: "Tomar foto con la cámara. Se borra en 24 h", "aria-label": "Cámara" }, [
       icono(ICONO_CAMARA),
@@ -62,12 +81,13 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       archivo,
     ]),
     vozBtn,
-    el("div", { class: "caja" }, [texto, fotoNombre, previa]),
+    emojiBtn,
+    el("div", { class: "caja" }, [texto]),
     enviar,
   ]);
   const cabecera = el("div", { class: "cabecera-slot" });
   const marca = animarAmconnected();
-  const root = el("section", { class: "chat" }, [cabecera, nota, hilo, form]);
+  const root = el("section", { class: "chat" }, [cabecera, nota, hilo, panelEmojis, form]);
 
   let mensajes = [];
   let nombres = new Map([[empleado.id, empleado.nombre]]);
@@ -76,7 +96,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   let hayMas = false;
   let ocupado = false;
   let cancelado = false;
-  let foto = null;
+  let gente = [];
   let editandoId = "";
   let borrador = "";
 
@@ -160,7 +180,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       }
     }
     if (editandoId !== msg.id && escrito && !(voz && escrito === "Nota de voz")) {
-      cuerpo.push(el("p", { class: "texto", text: escrito }));
+      cuerpo.push(nodoTexto(escrito));
     }
     if (!propio && clave === "general") {
       cuerpo.unshift(el("span", { class: "quien", text: nombres.get(msg.remitente_id) || "Empleado" }));
@@ -199,6 +219,16 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     }
     cuerpo.push(el("time", { datetime: msg.creado_at, text: formatReloj(msg.creado_at) }));
     const acciones = [];
+    if (editandoId !== msg.id && msg.imagen_path && !voz) {
+      acciones.push(
+        el("button", {
+          type: "button",
+          class: "editar",
+          text: "Reenviar",
+          onclick: () => reenviarFoto(msg),
+        }),
+      );
+    }
     if (editandoId !== msg.id && puedeEditarMensaje(msg, empleado.id)) {
       acciones.push(
         el("button", {
@@ -270,7 +300,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   }
 
   async function cargarInicial() {
-    const gente = await listarEmpleados();
+    gente = await listarEmpleados();
     if (cancelado) return;
     for (const persona of gente) nombres.set(persona.id, persona.nombre);
     if (clave !== "general") {
@@ -304,22 +334,53 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
     hilo.scrollTop = hilo.scrollHeight - altura;
   }
 
-  let previaUrl = "";
   let leyendo = false;
   let ultimaFoto = "";
 
-  function limpiarPrevia() {
-    if (previaUrl) URL.revokeObjectURL(previaUrl);
-    previaUrl = "";
-    previa.hidden = true;
-    previa.removeAttribute("src");
+  function insertarEnMensaje(signo) {
+    const inicio = texto.selectionStart ?? texto.value.length;
+    const fin = texto.selectionEnd ?? inicio;
+    const siguiente = texto.value.slice(0, inicio) + signo + texto.value.slice(fin);
+    if (siguiente.length > MENSAJE_MAX) return;
+    texto.value = siguiente;
+    const pos = inicio + signo.length;
+    texto.focus();
+    texto.setSelectionRange(pos, pos);
   }
 
-  function mostrarPrevia(file) {
-    limpiarPrevia();
-    previaUrl = URL.createObjectURL(file);
-    previa.src = previaUrl;
-    previa.hidden = false;
+  function listaDestinos() {
+    const lista = [{ clave: "general", nombre: "Chat general" }];
+    for (const persona of gente) {
+      if (!persona.activo || persona.id === empleado.id) continue;
+      lista.push({ clave: persona.id, nombre: persona.nombre });
+    }
+    return lista;
+  }
+
+  async function publicarFoto(file, destino, caption) {
+    const msg = await enviarFoto(empleado.id, destino, file, caption);
+    if (destino === clave) {
+      nota.textContent = "";
+      agregar(msg);
+      return;
+    }
+    const nombre = destino === "general" ? "el chat general" : gente.find((persona) => persona.id === destino)?.nombre || "el chat";
+    nota.textContent = `Enviado a ${nombre}.`;
+  }
+
+  function abrirEdicion(file) {
+    const src = URL.createObjectURL(file);
+    cerrarFoto();
+    abrirEditorFoto({
+      src,
+      aqui: clave,
+      nombreAqui: titulo,
+      destinos: listaDestinos(),
+      alCerrar() {
+        URL.revokeObjectURL(src);
+      },
+      alEnviar: (salida, destino, caption) => publicarFoto(salida, destino, caption),
+    });
   }
 
   async function archivoListo(input) {
@@ -334,7 +395,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
   async function enviarActual() {
     if (ocupado) return;
     const caption = texto.value.trim();
-    if (!caption && !foto) {
+    if (!caption) {
       nota.textContent = "Escribe un mensaje o elige una foto.";
       return;
     }
@@ -342,76 +403,73 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       nota.textContent = "El mensaje es demasiado largo.";
       return;
     }
-    const eraFoto = Boolean(foto);
     ocupado = true;
     enviar.disabled = true;
     nota.textContent = "";
-    fotoNombre.textContent = foto ? "Subiendo foto…" : "";
     try {
-      const msg = foto
-        ? await enviarFoto(empleado.id, clave, foto, caption)
-        : await enviarTexto(empleado.id, clave, caption);
+      const msg = await enviarTexto(empleado.id, clave, caption);
       texto.value = "";
-      camara.value = "";
-      archivo.value = "";
-      foto = null;
-      ultimaFoto = "";
-      fotoNombre.textContent = "";
-      limpiarPrevia();
       agregar(msg);
     } catch (error) {
       nota.textContent = error.message;
-      if (foto) fotoNombre.textContent = "No se subió. Toca enviar para reintentar.";
     } finally {
       ocupado = false;
       enviar.disabled = false;
-      if (!eraFoto) texto.focus();
+      texto.focus();
     }
   }
 
-  async function usarArchivo(input, { enviar = false } = {}) {
+  async function usarArchivo(input) {
     if (leyendo || ocupado) return;
     leyendo = true;
     try {
-      await leerArchivo(input, enviar);
+      await leerArchivo(input);
     } finally {
       leyendo = false;
     }
   }
 
-  async function leerArchivo(input, enviar) {
+  async function leerArchivo(input) {
     const file = await archivoListo(input);
     if (!file) return;
     const marcaArchivo = `${file.name}:${file.size}:${file.lastModified}`;
-    if (marcaArchivo === ultimaFoto && foto) {
-      if (enviar) await enviarActual();
-      return;
-    }
-    foto = null;
+    if (marcaArchivo === ultimaFoto) return;
     ultimaFoto = marcaArchivo;
-    fotoNombre.textContent = "Preparando foto…";
-    nota.textContent = "";
+    nota.textContent = "Preparando foto…";
     try {
-      foto = await prepararFoto(file);
-      mostrarPrevia(foto);
-      fotoNombre.textContent = enviar ? "Subiendo foto…" : "Foto lista · se borra en 24 h";
-      if (enviar) await enviarActual();
+      const lista = await prepararFoto(file);
+      if (!gente.length) gente = await listarEmpleados();
+      nota.textContent = "";
+      abrirEdicion(lista);
     } catch (error) {
+      nota.textContent = error.message;
+    } finally {
       input.value = "";
       ultimaFoto = "";
-      foto = null;
-      limpiarPrevia();
-      fotoNombre.textContent = "";
+    }
+  }
+
+  async function reenviarFoto(msg) {
+    nota.textContent = "Abriendo foto…";
+    try {
+      if (!gente.length) gente = await listarEmpleados();
+      const blob = await bajarFoto(msg.imagen_path);
+      nota.textContent = "";
+      abrirEdicion(blob);
+    } catch (error) {
       nota.textContent = error.message;
     }
   }
 
   const alVolver = () => {
-    if (document.visibilityState === "visible" && camara.files?.[0]) usarArchivo(camara, { enviar: true });
+    if (document.visibilityState === "visible" && camara.files?.[0]) usarArchivo(camara);
   };
   document.addEventListener("visibilitychange", alVolver);
-  camara.addEventListener("change", () => usarArchivo(camara, { enviar: true }));
+  camara.addEventListener("change", () => usarArchivo(camara));
   archivo.addEventListener("change", () => usarArchivo(archivo));
+  emojiBtn.addEventListener("click", () => {
+    panelEmojis.hidden = !panelEmojis.hidden;
+  });
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -514,7 +572,7 @@ export function pantallaChat({ empleado, clave, onLlamar }) {
       document.removeEventListener("visibilitychange", alVolver);
       grabacion?.cancelar();
       grabacion = null;
-      limpiarPrevia();
+      cerrarEditor();
       cerrarFoto();
       marca.detener();
       dejarMarcaPresencia();
@@ -535,5 +593,7 @@ const ICONO_FOTO =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m7 16 3.2-3.2L13.5 16l2-2L18 16"/></svg>';
 const ICONO_VOZ =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3"/></svg>';
+const ICONO_EMOJI =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8.5 10.5h.01M15.5 10.5h.01M8.8 14.8c.8 1 2 1.6 3.2 1.6s2.4-.6 3.2-1.6"/></svg>';
 const ICONO_ENVIAR =
   '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 11.5 21 3l-7.2 18-2.3-7.5L3 11.5z"/></svg>';
