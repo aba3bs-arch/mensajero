@@ -56,7 +56,7 @@ Después, en **Personal**, da de alta al resto. Un PIN nuevo se guarda en Supaba
 Se instala desde el sitio, en Android con Chrome y en el iPhone con Safari.
 
 - Android, en Chrome: abre https://am-msj.netlify.app y toca **Instalar**. Si ese botón no sale, abre el menú ⋮ y elige **Instalar app**.
-- iPhone, en Safari: toca **Compartir** y luego **Agregar a inicio**.
+- iPhone, en Safari: toca **Compartir**, luego **Agregar a pantalla de inicio**, deja activado **Abrir como app web** y toca **Agregar**. Si esa opción no sale, al final de la lista toca **Editar acciones**.
 
 Queda un ícono en la pantalla de inicio y se abre sin la barra del navegador. El PIN es el mismo.
 

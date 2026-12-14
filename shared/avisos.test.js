@@ -12,6 +12,9 @@ import {
   destinoAviso,
   mensajeEsParaMi,
   modoInstalacion,
+  esNavegadorIncrustado,
+  esSafariDeSistema,
+  pasosInstalacionIos,
   resumenAviso,
   textoConteo,
   tituloConBadge,
@@ -68,6 +71,18 @@ describe("instalación y avisos", () => {
     expect(debeMantenerEscucha({ enApp: true, conSesion: true })).toBe(true);
     expect(debeMantenerEscucha({ enApp: true, conSesion: false })).toBe(false);
     expect(debeMantenerEscucha({ enApp: false, conSesion: true })).toBe(false);
+    const safari =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1";
+    const chrome =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/136.0.7103.91 Mobile/15E148 Safari/604.1";
+    const whatsapp = `${safari} WhatsApp/2.24.1`;
+    expect(esSafariDeSistema(safari)).toBe(true);
+    expect(esSafariDeSistema(chrome)).toBe(false);
+    expect(esSafariDeSistema(whatsapp)).toBe(false);
+    expect(esNavegadorIncrustado(whatsapp)).toBe(true);
+    expect(pasosInstalacionIos({ safari: true })[0]).toBe("Toca Compartir, el cuadrado con la flecha.");
+    expect(pasosInstalacionIos({ safari: true }).some((paso) => paso.includes("Abrir como app web"))).toBe(true);
+    expect(pasosInstalacionIos({ safari: false })[0]).toBe("Ábrela en Safari.");
     expect(claveDelMensaje({ destinatario_id: null, remitente_id: "otro" }, YO)).toBe("general");
   });
 
