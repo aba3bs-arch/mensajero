@@ -512,7 +512,8 @@ button:focus-visible, input:focus-visible {
   background: #1c140f;
 }
 
-.video-msg video {
+.video-msg video,
+.video-msg img {
   display: block;
   width: 100%;
   max-height: 480px;
@@ -982,7 +983,8 @@ button:focus-visible, input:focus-visible {
   scroll-snap-align: start;
 }
 
-.pin-tutoriales .video-msg video { max-height: 220px; }
+.pin-tutoriales .video-msg video,
+.pin-tutoriales .video-msg img { max-height: 220px; }
 
 .pin-tutoriales .texto { margin: 0; font-size: 13px; font-weight: 700; }
 

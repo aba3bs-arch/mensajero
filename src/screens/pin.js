@@ -18,6 +18,13 @@ export function pantallaPin({ onEntra }) {
   const root = el("section", { class: "pin" });
   const instalar = tarjetaInstalar();
   const leccion = franjaTutoriales();
+  const marcaNode = el("div", { class: "pin-marca" }, [
+    el("img", { src: "/logo_3b.png", alt: "Las 3B" }),
+    el("h1", { text: "3B Mensajería oficial" }),
+    el("p", { text: "Abarrotes Las 3B · acceso empleados" }),
+  ]);
+  const cuerpo = el("div", { class: "pin-cuerpo" });
+  root.append(marcaNode, cuerpo, instalar);
   let buffer = "";
   let ocupado = false;
   let modo = "cargando";
@@ -29,51 +36,38 @@ export function pantallaPin({ onEntra }) {
   let nipRecibido = "";
   let esperaTimer = 0;
 
+  function quiereLeccion() {
+    return modo === "pin" || modo === "solicitud" || modo === "esperando" || modo === "nip" || modo === "sin-servidor";
+  }
+
   function pintar() {
-    root.replaceChildren();
-    root.append(
-      el("div", { class: "pin-marca" }, [
-        el("img", { src: "/logo_3b.png", alt: "Las 3B" }),
-        el("h1", { text: "3B Mensajería oficial" }),
-        el("p", { text: "Abarrotes Las 3B · acceso empleados" }),
-      ]),
-    );
+    cuerpo.replaceChildren();
 
     if (modo === "cargando") {
-      root.append(el("p", { class: "nota", text: "Cargando…" }), instalar);
-      return;
-    }
-    if (modo === "sin-servidor") {
-      root.append(
+      cuerpo.append(el("p", { class: "nota", text: "Cargando…" }));
+    } else if (modo === "sin-servidor") {
+      cuerpo.append(
         el("p", {
           class: "nota",
           text: "No se alcanzó el servidor. En local usa netlify dev. En Netlify revisa las variables de entorno.",
         }),
-        leccion,
-        instalar,
       );
-      return;
-    }
-    if (modo === "sin-config") {
-      root.append(
+    } else if (modo === "sin-config") {
+      cuerpo.append(
         el("p", {
           class: "nota",
           text:
             error ||
             "Falta conectar Supabase. En Netlify definen VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY y SETUP_SECRET. La guía está en DESPLIEGUE.md.",
         }),
-        instalar,
       );
-      return;
-    }
-    if (modo === "alta") root.append(formularioAlta());
-    else if (modo === "solicitud") root.append(formularioSolicitud());
-    else if (modo === "esperando" || modo === "nip") root.append(pantallaNip());
-    else if (modo === "pin") root.append(teclado());
-    if (modo === "pin" || modo === "solicitud" || modo === "esperando" || modo === "nip") {
-      root.append(leccion);
-    }
-    root.append(instalar);
+    } else if (modo === "alta") cuerpo.append(formularioAlta());
+    else if (modo === "solicitud") cuerpo.append(formularioSolicitud());
+    else if (modo === "esperando" || modo === "nip") cuerpo.append(pantallaNip());
+    else if (modo === "pin") cuerpo.append(teclado());
+
+    if (quiereLeccion()) root.insertBefore(leccion, instalar);
+    else leccion.remove();
   }
 
   function franjaTutoriales() {
