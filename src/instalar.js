@@ -1,4 +1,10 @@
-import { debeMostrarTarjeta, debeOfrecerApk, debePedirAvisos } from "../shared/avisos.js";
+import {
+  debeMostrarTarjeta,
+  debeOfrecerApk,
+  debePedirAvisos,
+  esSafariDeSistema,
+  pasosInstalacionIos,
+} from "../shared/avisos.js";
 import { el } from "./dom.js";
 import { prepararSonido } from "./sonido.js";
 
@@ -78,9 +84,10 @@ export function tarjetaInstalar() {
   const descarga = enlaceApk("boton-instalar");
   const instalarBtn = el("button", { type: "button", class: "boton-aviso", text: "Instalar" });
   const avisosBtn = el("button", { type: "button", class: "boton-aviso", text: "Activar sonido" });
+  const copiarBtn = el("button", { type: "button", class: "boton-instalar", text: "Copiar enlace" });
   const nota = el("p", { class: "instalar-nota" });
   if (descarga) acciones.append(descarga);
-  acciones.append(instalarBtn, avisosBtn);
+  acciones.append(instalarBtn, copiarBtn, avisosBtn);
   root.append(titulo, texto, pasos, acciones, nota);
 
   const media = window.matchMedia("(display-mode: standalone)");
@@ -94,6 +101,16 @@ export function tarjetaInstalar() {
     instalarBtn.disabled = false;
     pintar();
     if (!lista) nota.textContent = "Si no se instaló, usa el menú del navegador y elige Instalar aplicación.";
+  });
+
+  copiarBtn.addEventListener("click", async () => {
+    const url = `${location.origin}/`;
+    try {
+      await navigator.clipboard.writeText(url);
+      nota.textContent = "Enlace copiado. Pégalo en Safari.";
+    } catch {
+      nota.textContent = url;
+    }
   });
 
   avisosBtn.addEventListener("click", async () => {
@@ -118,6 +135,7 @@ export function tarjetaInstalar() {
     const enAplicacion = enApp();
     const ofrecer = debeOfrecerApk({ ios, enApp: enAplicacion });
     const pedir = debePedirAvisos({ permiso, soportado });
+    const enSafari = esSafariDeSistema(navigator.userAgent || "");
     if (!debeMostrarTarjeta({ ios, enApp: enAplicacion, instalada, permiso, soportado })) {
       root.hidden = true;
       return;
@@ -126,21 +144,20 @@ export function tarjetaInstalar() {
     pasos.replaceChildren();
     if (descarga) descarga.hidden = !ofrecer;
     instalarBtn.hidden = !hayPromptInstalacion() || enAplicacion;
+    copiarBtn.hidden = !(ios && !instalada && !enSafari);
     avisosBtn.hidden = !pedir;
-    acciones.hidden = (!descarga || descarga.hidden) && instalarBtn.hidden && avisosBtn.hidden;
+    acciones.hidden = (!descarga || descarga.hidden) && instalarBtn.hidden && copiarBtn.hidden && avisosBtn.hidden;
     nota.textContent = "";
 
     if (ofrecer) {
       titulo.textContent = "Descargar en el celular";
       texto.textContent = "Es la app de Android. Al abrir el archivo, permite instalar aplicaciones. El aviso suena cuando llega un mensaje.";
     } else if (ios && !instalada) {
-      titulo.textContent = "En el iPhone";
-      texto.textContent = "Apple no deja descargar un ejecutable. Agrégala a inicio para oír los mensajes.";
-      pasos.append(
-        el("li", { text: "Toca Compartir, el cuadrado con la flecha." }),
-        el("li", { text: "Elige Agregar a inicio." }),
-        el("li", { text: "Ábrela desde el icono y toca Activar sonido." }),
-      );
+      titulo.textContent = "Instalar en el iPhone";
+      texto.textContent = "Queda el icono en la pantalla de inicio y los avisos pueden sonar.";
+      for (const paso of pasosInstalacionIos({ safari: enSafari })) {
+        pasos.append(el("li", { text: paso }));
+      }
     } else {
       titulo.textContent = "Avisos con sonido";
       texto.textContent =

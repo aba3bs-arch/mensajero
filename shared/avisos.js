@@ -76,6 +76,30 @@ export function debeMostrarTarjeta({ ios, enApp, instalada, permiso, soportado }
   return permiso !== "granted";
 }
 
+export function esNavegadorIncrustado(ua) {
+  return /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Messenger|TikTok|musical_ly|Line\/|Snapchat|MicroMessenger|LinkedInApp/i.test(
+    String(ua || ""),
+  );
+}
+
+export function esSafariDeSistema(ua) {
+  const texto = String(ua || "");
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA\/|OPT\/|Chrome\/|Chromium\/|Edg\//.test(texto)) return false;
+  if (esNavegadorIncrustado(texto)) return false;
+  return /Safari/.test(texto) && /Version\//.test(texto);
+}
+
+export function pasosInstalacionIos({ safari }) {
+  const instalar = [
+    "Toca Compartir, el cuadrado con la flecha.",
+    "Elige Agregar a pantalla de inicio. Si no sale, toca Editar acciones.",
+    "Deja activado Abrir como app web y toca Agregar.",
+    "Ábrela desde el icono y toca Activar sonido.",
+  ];
+  if (safari) return instalar;
+  return ["Ábrela en Safari.", ...instalar];
+}
+
 export function claveDelMensaje(msg, yo) {
   if (!msg || !yo) return "";
   if (msg.destinatario_id == null) return "general";
