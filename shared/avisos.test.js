@@ -12,6 +12,7 @@ import {
   destinoAviso,
   mensajeEsParaMi,
   modoInstalacion,
+  textoPermisoAvisos,
   esNavegadorIncrustado,
   esSafariDeSistema,
   pasosInstalacionIos,
@@ -49,6 +50,9 @@ describe("instalación y avisos", () => {
     expect(modoInstalacion({ instalada: false, ios: true, hayPrompt: false })).toBe("ios");
     expect(modoInstalacion({ instalada: false, ios: false, hayPrompt: false })).toBe("menu");
     expect(modoInstalacion({ instalada: true, ios: true, hayPrompt: false })).toBe("lista");
+    expect(textoPermisoAvisos({ permiso: "granted", ios: false, instalada: false })).toMatch(/activados/);
+    expect(textoPermisoAvisos({ permiso: "default", ios: true, instalada: false })).toMatch(/inicio/);
+    expect(textoPermisoAvisos({ permiso: "default", ios: false, instalada: false })).toMatch(/Windows/);
     expect(debePedirAvisos({ permiso: "default", soportado: true })).toBe(true);
     expect(debePedirAvisos({ permiso: "granted", soportado: true })).toBe(false);
     expect(debePedirAvisos({ permiso: "default", soportado: false })).toBe(false);

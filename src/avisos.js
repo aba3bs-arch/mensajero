@@ -1,4 +1,5 @@
 import { destinoAviso } from "../shared/avisos.js";
+import { leerVibrar } from "./preferencias.js";
 import { tocarAviso } from "./sonido.js";
 
 export async function ponerBadge(total) {
@@ -48,9 +49,11 @@ export async function mostrarAviso(titulo, cuerpo, clave) {
     body: cuerpo,
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-192.png",
-    tag: "3b-mensajes",
+    tag: `3b-${clave || "mensajes"}`,
     renotify: true,
     lang: "es",
+    silent: false,
+    vibrate: leerVibrar() ? [120, 70, 120] : [],
     data: { destino: destinoAviso(clave) },
   };
   try {

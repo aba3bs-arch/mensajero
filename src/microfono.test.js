@@ -7,6 +7,8 @@ describe("micrófono", () => {
     expect(leerEstadoMicrofono({ nativo: false })).toBe("bloqueado");
     expect(leerEstadoMicrofono({ permiso: "granted" })).toBe("activado");
     expect(leerEstadoMicrofono({ permiso: "denied" })).toBe("bloqueado");
+    expect(leerEstadoMicrofono({ permiso: "prompt", recordado: true })).toBe("activado");
+    expect(leerEstadoMicrofono({ recordado: true })).toBe("activado");
     expect(leerEstadoMicrofono({ permiso: "prompt" })).toBe("pendiente");
     expect(leerEstadoMicrofono()).toBe("pendiente");
     expect(textoMicrofono("activado")).toBe("Activado");

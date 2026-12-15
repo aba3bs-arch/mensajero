@@ -24,7 +24,7 @@ function esperarCanal(canal) {
   });
 }
 
-export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
+export function crearLlamadas({ supabase, yo, nombre, admin = false, alCambiar }) {
   let fase = "idle";
   let otro = null;
   let salaId = "";
@@ -65,7 +65,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
     if (!payload || payload.de === yo) return;
     if (!salaLlamadaValida(payload.sala)) return;
     if (payload.tipo === "invitar") {
-      if (!esAdminAviso(nombre) && esAdminAviso(payload.nombre)) return;
+      if (!admin && !esAdminAviso(nombre) && esAdminAviso(payload.nombre)) return;
       if (fase === "entrante" && payload.sala === salaId && payload.de === otro?.id) return;
       if (fase !== "idle") return;
       otro = { id: payload.de, nombre: String(payload.nombre || "Empleado").slice(0, 80) };
@@ -139,7 +139,7 @@ export function crearLlamadas({ supabase, yo, nombre, alCambiar }) {
 
   async function invitar(destino) {
     if (fase !== "idle" || !destino?.id || destino.id === yo) return;
-    if (!esAdminAviso(nombre) && esAdminAviso(destino.nombre)) return;
+    if (!admin && !esAdminAviso(nombre) && esAdminAviso(destino.nombre)) return;
     otro = { id: destino.id, nombre: destino.nombre || "Empleado" };
     salaId = crypto.randomUUID();
     poner("invitar");

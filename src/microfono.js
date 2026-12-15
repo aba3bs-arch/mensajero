@@ -1,10 +1,14 @@
+import { leerMicrofonoRecordado, recordarMicrofono } from "./preferencias.js";
+
 const MENSAJE = "El micrófono está bloqueado. Actívalo en los ajustes del celular y vuelve a llamar.";
 
-export function leerEstadoMicrofono({ nativo, permiso } = {}) {
+export function leerEstadoMicrofono({ nativo, permiso, recordado } = {}) {
   if (nativo === true) return "activado";
   if (nativo === false) return "bloqueado";
   if (permiso === "granted") return "activado";
   if (permiso === "denied") return "bloqueado";
+  if (recordado === true) return "activado";
+  if (recordado === false) return "bloqueado";
   return "pendiente";
 }
 
@@ -46,14 +50,28 @@ export async function estadoMicrofono() {
       permiso = "";
     }
   }
-  return leerEstadoMicrofono({ nativo, permiso });
+  return leerEstadoMicrofono({ nativo, permiso, recordado: leerMicrofonoRecordado() });
 }
 
-export async function activarMicrofono() {
-  await prepararMicrofono({ abrirAjustes: true });
-  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  for (const pista of stream.getTracks()) pista.stop();
+function pedirCaptura() {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return Promise.resolve();
+  return navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+    for (const pista of stream.getTracks()) pista.stop();
+    recordarMicrofono(true);
+  });
+}
+
+export function activarMicrofono() {
+  const puente = typeof window !== "undefined" ? window.App3B : null;
+  if (puente?.prepararMicrofono) {
+    return prepararMicrofono({ abrirAjustes: true }).then(() => {
+      recordarMicrofono(true);
+    });
+  }
+  return pedirCaptura().catch((error) => {
+    if (error?.name === "NotAllowedError" || error?.name === "SecurityError") recordarMicrofono(false);
+    throw error;
+  });
 }
 
 export function prepararMicrofono({ abrirAjustes = true } = {}) {
