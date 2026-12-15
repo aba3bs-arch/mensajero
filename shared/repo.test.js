@@ -38,4 +38,13 @@ describe("repo", () => {
     expect(sql).not.toMatch(/create policy[\s\S]{0,400}to anon/);
     expect(sql).toContain("imagen_path like (auth.uid()::text || '/%')");
   });
+
+  it("el administrador de la app puede ver a ABB, FJBB y JLBB", () => {
+    const sql = readFileSync(
+      join(RAIZ, "supabase/migrations/20261215170000_admin_ve_avisos.sql"),
+      "utf8",
+    ).toLowerCase();
+    expect(sql).toContain("yo_es_admin_aviso");
+    expect(sql).toContain("admin or es_admin_aviso(nombre)");
+  });
 });
