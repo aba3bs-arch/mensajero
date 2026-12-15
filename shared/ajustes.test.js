@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { archivoSonido, esNotaDeVoz, sonidoValido } from "./ajustes.js";
+import { archivoLlamada, archivoSonido, esNotaDeVoz, sonidoValido, temaValido, tonoLlamadaValido } from "./ajustes.js";
 import { debeAvisarLlamada, errorMicrofono, reducirLlamada, salaLlamadaValida } from "./llamada.js";
 
 describe("sonidos", () => {
   it("acepta los sonidos conocidos y deja Tienda si no reconoce el valor", () => {
     expect(sonidoValido("suave")).toBe("suave");
     expect(sonidoValido("ninguno")).toBe("ninguno");
-    expect(sonidoValido("otro")).toBe("tienda");
+    expect(sonidoValido("otro")).toBe("tresb");
     expect(archivoSonido("alerta")).toBe("/sonidos/alerta.wav");
+    expect(archivoSonido("tresb")).toBe("/sonidos/tresb.wav");
     expect(archivoSonido("ninguno")).toBe("");
+    expect(tonoLlamadaValido("campana")).toBe("campana");
+    expect(tonoLlamadaValido("otro")).toBe("tresb");
+    expect(archivoLlamada("tresb")).toBe("/sonidos/llamada-3b.wav");
+    expect(archivoLlamada("aviso", "caja")).toBe("/sonidos/caja.wav");
+    expect(temaValido("noche")).toBe("noche");
+    expect(temaValido("otro")).toBe("tienda");
   });
 
   it("reconoce una nota de voz y no una foto", () => {

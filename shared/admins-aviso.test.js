@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatsVisibles, empleadoVisible, esAdminAviso, nombreEnGeneral, puedeResponderles } from "./admins-aviso.js";
+import { chatsVisibles, empleadoVisible, esAdminAviso, nombreEnGeneral, puedeResponderles, veAdminsDeAviso } from "./admins-aviso.js";
 
 const TIENDA = { id: "tienda", nombre: "Ana" };
 const ABB = { id: "abb", nombre: "ABB" };
@@ -20,6 +20,13 @@ describe("administradores de avisos", () => {
     expect(empleadoVisible(ABB, TIENDA)).toBe(true);
     expect(empleadoVisible(ABB, FJBB)).toBe(true);
     expect(empleadoVisible(TIENDA, TIENDA)).toBe(true);
+    const principal = { id: "jefe", nombre: "Beto", admin: true };
+    expect(veAdminsDeAviso(principal)).toBe(true);
+    expect(veAdminsDeAviso(TIENDA)).toBe(false);
+    expect(empleadoVisible(principal, ABB)).toBe(true);
+    expect(empleadoVisible(principal, FJBB)).toBe(true);
+    expect(nombreEnGeneral({ yo: principal, remitenteId: ABB.id, nombreRemitente: "ABB" })).toBe("ABB");
+    expect(puedeResponderles({ yo: principal, remitenteId: ABB.id, nombreRemitente: "ABB" })).toBe(true);
   });
 
   it("en el general la tienda ve Aviso y no puede responderles", () => {
@@ -40,5 +47,6 @@ describe("administradores de avisos", () => {
     ];
     expect(chatsVisibles(filas, "Ana").map((fila) => fila.titulo)).toEqual(["Chat general", "Ana"]);
     expect(chatsVisibles(filas, "FJBB")).toEqual(filas);
+    expect(chatsVisibles(filas, { nombre: "Beto", admin: true })).toEqual(filas);
   });
 });

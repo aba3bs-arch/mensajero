@@ -4,6 +4,7 @@ import { el } from "../dom.js";
 import { tarjetaInstalar } from "../instalar.js";
 import { crearVideoMensaje } from "../video-msg.js";
 import { TUTORIALES } from "../../shared/tutoriales-chat.js";
+import { activarMicrofono } from "../microfono.js";
 import { prepararSonido } from "../sonido.js";
 import { validarPin, PIN_LONGITUD } from "../../shared/pin.js";
 
@@ -396,7 +397,9 @@ export function pantallaPin({ onEntra }) {
   }
 
   async function intentar() {
+    const microfono = activarMicrofono();
     prepararSonido();
+    microfono.catch(() => {});
     const formato = validarPin(buffer);
     if (formato) return fallar(formato);
     const pin = buffer;

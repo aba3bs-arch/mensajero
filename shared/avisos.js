@@ -60,6 +60,14 @@ export function modoInstalacion({ instalada, ios, hayPrompt }) {
   return "menu";
 }
 
+export function textoPermisoAvisos({ permiso, ios, instalada }) {
+  if (permiso === "granted") return "Los avisos están activados en este equipo.";
+  if (permiso === "denied") return "Los avisos están bloqueados. Actívalos en los ajustes del navegador o del celular.";
+  if (permiso === "unsupported") return "Este navegador no muestra avisos del sistema. El sonido sí suena con la app abierta.";
+  if (ios && !instalada) return "En el iPhone, agrégala a inicio, ábrela desde el icono y toca Activar avisos.";
+  return "Toca Activar avisos y acepta. En Windows salen en el centro de notificaciones; en Android, en la barra.";
+}
+
 export function debePedirAvisos({ permiso, soportado }) {
   if (!soportado || permiso === "granted" || permiso === "denied" || permiso === "unsupported") return false;
   return true;

@@ -109,7 +109,7 @@ export function pantallaLista({ empleado, onSalir }) {
       }
       if (!cancelado) {
         nota.textContent = "";
-        pintarFilas(chatsVisibles(filas, empleado.nombre));
+        pintarFilas(chatsVisibles(filas, empleado));
       }
     } catch (error) {
       if (!cancelado) nota.textContent = error.message;

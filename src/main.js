@@ -5,7 +5,7 @@ import { debeAvisarLlamada } from "../shared/llamada.js";
 import { claveChatValida } from "../shared/chat.js";
 import { avisarLlegada, ponerBadge } from "./avisos.js";
 import { enApp, guardarInstalacion } from "./instalar.js";
-import { archivoElegido } from "./preferencias.js";
+import { aplicarTema, archivoDeLlamada } from "./preferencias.js";
 import { prepararSonido, tocarAviso } from "./sonido.js";
 import { crearLlamadas } from "./llamada.js";
 import { pantallaAdmin } from "./screens/admin.js";
@@ -20,6 +20,7 @@ import { vigilarSolicitudes } from "./solicitudes.js";
 import "./styles.css";
 
 if (new URLSearchParams(location.search).get("fondo") === "1") window.__appEnFondo = true;
+aplicarTema();
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
@@ -106,6 +107,7 @@ function asegurarLlamadas() {
     supabase,
     yo: empleado.id,
     nombre: empleado.nombre,
+    admin: Boolean(empleado.admin),
     alCambiar(estado) {
       panel.mostrar(estado);
       const puente = window.App3B;
@@ -127,7 +129,7 @@ function asegurarLlamadas() {
         }
       } else if (estado.fase === "entrante" && estado.sala !== timbre) {
         timbre = estado.sala;
-        tocarAviso(archivoElegido() || "/aviso.wav");
+        tocarAviso(archivoDeLlamada() || "/sonidos/llamada-3b.wav");
       }
       if (!avisar && estado.fase !== "entrante") {
         try {
@@ -236,7 +238,7 @@ function vigilarAvisos() {
   async function actualizar(porMensaje) {
     if (cancelado || !empleado) return;
     try {
-      const aviso = resumenAviso(chatsVisibles(await resumen(), empleado.nombre));
+      const aviso = resumenAviso(chatsVisibles(await resumen(), empleado));
       if (cancelado) return;
       document.title = tituloConBadge(aviso.total);
       await ponerBadge(aviso.total);
