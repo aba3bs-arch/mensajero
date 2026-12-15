@@ -7,8 +7,9 @@ Hacen falta tres cosas: el repositorio en GitHub, el Supabase que ya usa pos3b y
 No crees otro proyecto. El punto de venta ya está en `https://bablzxlaospziombkpdd.supabase.co`. El mensajero usa ese.
 
 1. Abre ese proyecto → **SQL Editor**, pega `supabase/migrations/20261209160000_inicial.sql` y ejecútalo una vez.
-2. En **Project Settings → API** copia la URL, la clave `anon` y la clave `service_role`. La URL y la anon son las mismas que ya usa pos3b.
-3. En **Authentication → Providers → Email**, deja el acceso por correo habilitado. El personal no ve un correo: el servidor crea una cuenta interna. El PIN sigue siendo de 4 dígitos.
+2. Si la base ya existe, pega también `supabase/migrations/20261213190000_avisos_admin.sql` y `supabase/migrations/20261215170000_admin_ve_avisos.sql`, cada uno una vez. El último deja que el administrador vea a ABB, FJBB y JLBB. Sin ese paso, la app los esconde aunque el código ya esté publicado.
+3. En **Project Settings → API** copia la URL, la clave `anon` y la clave `service_role`. La URL y la anon son las mismas que ya usa pos3b.
+4. En **Authentication → Providers → Email**, deja el acceso por correo habilitado. El personal no ve un correo: el servidor crea una cuenta interna. El PIN sigue siendo de 4 dígitos.
 
 La migración agrega tablas propias (`empleados`, `mensajes`, `lecturas`, `pin_intentos`) y un bucket privado `chat-fotos`. No reescribe ventas, `usuarios` ni el chat de la caja (`pos_mensajes`). Si en ese proyecto no existe `mensajes_chat`, ese cierre no hace nada.
 
